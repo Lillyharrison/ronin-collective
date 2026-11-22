@@ -6,6 +6,7 @@ export interface TheirEntry {
   title?: string; item?: string; status?: string; due?: string | null; house?: string | null;
   assigned_to?: string | null; from?: string | null; reported_by?: string | null;
   mine?: boolean; start?: string; date?: string; to?: string;
+  why?: "assigned" | "sent" | "house" | "everyone" | "other"; outside_their_houses?: boolean;
 }
 export interface TheirView {
   alerts: TheirAlert[]; tasks: TheirEntry[]; repairs: TheirEntry[]; orders: TheirEntry[];

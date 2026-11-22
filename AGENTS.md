@@ -1,6 +1,6 @@
 # Architecture rules
 
-- Access checks load stored overview timestamps and refresh via sequential single-person owner RPCs under the caller session, never an impersonated login; this avoids request timeouts, and findings dismissal persists before refreshing.
+- Access check is a plain people list (admin_access_overview) opening Their view; only open access_scan_findings are shown, worded from their stored detail, and row reasons come from admin_their_view, never computed client-side, so the page cannot invent misleading problems.
 - Task completion supplies an explicit audience mode to notify-section, which reads the creator under caller RLS and resolves admin roles server-side before existing house/login filters and push.
 
 - Baseline readability is owned by shared Tailwind text tokens, global minimum-text utilities and shared UI hit areas so it can be reverted independently of personal enlargement.

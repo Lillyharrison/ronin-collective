@@ -15,7 +15,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ userId: "lil
 vi.mock("sonner", () => ({ toast: { success: mock.success, error: vi.fn() } }));
 const alert: TheirAlert = { id: "new", title: "Task done", body: "Body", created_at: "2026-11-21T12:00:00Z", read: false, kind: "task", house: "Rockingham", from: "Julia", copies: 2, outside_their_houses: false, entity_id: "task" };
 const alerts = [alert, { ...alert, id: "old", read: true, created_at: "2026-11-20T12:00:00Z" }, { ...alert, id: "wrong", entity_id: "other", copies: 1, outside_their_houses: true }];
-const data = { alerts, tasks: [{ title: "Clean kitchen", status: "pending", due: "2026-11-22", house: "Rockingham", assigned_to: "Julia", from: "Lilly" }], repairs: [], orders: [], calendar_next_14_days: [], shifts_next_14_days: [] };
+const data = { alerts, tasks: [{ title: "Clean kitchen", status: "pending", due: "2026-11-22", house: "Rockingham", assigned_to: "Julia", from: "Lilly", why: "assigned" }, { title: "Old house job", house: "Montanan", why: "other", outside_their_houses: true }], repairs: [], orders: [{ item: "Soap", house: "Rockingham", why: "house" }], calendar_next_14_days: [], shifts_next_14_days: [] };
 function show(en = true) { render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><TheirView target="julia" name="Julia" en={en}/></QueryClientProvider>); }
 beforeEach(() => { mock.master = true; mock.rpc.mockReset(); mock.success.mockReset(); mock.rpc.mockImplementation(name => Promise.resolve({ data: name === "admin_their_view" ? data : 1, error: null })); });
 describe("Their view", () => {
@@ -31,9 +31,16 @@ describe("Their view", () => {
     expect(screen.getByText("Not their house")).toBeInTheDocument();
     expect(screen.getAllByLabelText("Unread")).toHaveLength(2);
     expect(screen.getAllByText("from Julia")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("tab", { name: "Tasks (1)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Tasks (2)" }));
     expect(screen.getByText("Clean kitchen")).toBeInTheDocument();
-    for (const name of ["Repairs (0)", "Orders (0)", "Calendar (0)", "Shifts (0)"]) {
+    expect(screen.getByText("Assigned to them")).toBeInTheDocument();
+    expect(screen.getByText("Not their house: Montanan")).toBeInTheDocument();
+    const rows = screen.getAllByTestId("their-row");
+    expect(rows.map(r => r.className.includes("border-l-destructive"))).toEqual([false, true]);
+    fireEvent.click(screen.getByRole("tab", { name: "Orders (1)" }));
+    expect(screen.getByText("At their house: Rockingham")).toBeInTheDocument();
+    expect(screen.getByTestId("their-row").className).not.toContain("border-l-destructive");
+    for (const name of ["Repairs (0)", "Calendar (0)", "Shifts (0)"]) {
       fireEvent.click(screen.getByRole("tab", { name })); expect(screen.getByText("Nothing to show here.")).toBeInTheDocument();
     }
   });

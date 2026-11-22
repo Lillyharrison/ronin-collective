@@ -224,7 +224,7 @@ export function MeetTeamSection() {
 
   return (
     <div className="animate-fade-in pb-6">
-      {accessOpen ? <AccessCheckPage suspended={!!selectedMember} onClose={closeAccess} onEditHouses={id => { const member = members.find(m => m.id === id); if (member) { setEditorTab("houses"); setSelectedMember(member); } }} /> : <>
+      {accessOpen ? <AccessCheckPage suspended={!!selectedMember} onClose={closeAccess} /> : <>
       {isMasterAdmin && <div className="px-4 pt-4"><Button variant="outline" onClick={() => setSearchParams({ view: "access-check" })}><ShieldCheck/>{isEN ? "Access check" : "Comprobar acceso"}</Button></div>}
       {/* Header bar */}
       <div className="px-4 pt-4 pb-3 flex items-center gap-3">

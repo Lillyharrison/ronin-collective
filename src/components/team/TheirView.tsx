@@ -6,7 +6,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
-import { accessTime } from "./accessCheckLogic";
+import { accessTime, reasonChip } from "./accessCheckLogic";
 import { repeatIds, wrongHouseIds, type TheirView as View, type TheirEntry } from "./theirViewLogic";
 
 const tabs = [
@@ -93,8 +93,9 @@ export function TheirView({ target, name, en }: { target: string; name: string; 
             </div>
           </div>)}
         </>}
-        {tab !== "alerts" && (rows as TheirEntry[]).map((row, i) => <div key={i} className="border-b border-border py-3 space-y-1 break-words [overflow-wrap:anywhere]">
+        {tab !== "alerts" && (rows as TheirEntry[]).map((row, i) => { const chip = tab === "shifts_next_14_days" ? null : reasonChip(row.why, row.house, en); return <div key={i} data-testid="their-row" className={`border-b border-border py-3 space-y-1 break-words [overflow-wrap:anywhere] ${chip?.red ? "border-l-4 border-l-destructive pl-3" : ""}`}>
           <p className="font-semibold">{row.title || row.item || row.date || "—"}</p>
+          {chip && <p><span className={`inline-block rounded border px-2 py-1 text-sm ${chip.red ? "border-destructive text-destructive" : "border-border text-muted-foreground"}`}>{chip.text}</span></p>}
           {row.status && <p>{statusLabel(row.status, en)}</p>}
           {row.house && <p className="text-sm text-muted-foreground">{row.house}</p>}
           {row.due && <p>{text("Due", "Fecha límite")}: {row.due}</p>}
@@ -103,7 +104,7 @@ export function TheirView({ target, name, en }: { target: string; name: string; 
           {row.from && <p>{text("From", "De")}: {row.from}{row.to ? ` – ${row.to}` : ""}</p>}
           {row.mine != null && <p>{row.mine ? text("Their request", "Su solicitud") : text("Someone else's request", "Solicitud de otra persona")}</p>}
           {row.start && <p>{accessTime(row.start, en)}</p>}
-        </div>)}
+        </div>; })}
         {!rows.length && <p className="text-muted-foreground">{text("Nothing to show here.", "No hay nada que mostrar aquí.")}</p>}
       </div>
     </>}
