@@ -48,6 +48,7 @@ function ModalContent({
     { value: "approved",            label: "On hold",               labelEs: "En espera" },
     { value: "scheduled",           label: "Scheduled/In Progress", labelEs: "Programado/En Progreso" },
     { value: "resolved",            label: "Resolved",              labelEs: "Resuelto" },
+    { value: "archived",            label: "Archived",              labelEs: "Archivado" },
   ];
 
   const [title, setTitle]             = useState(initial.title ?? "");

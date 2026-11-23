@@ -7,7 +7,7 @@ import { OfflineSyncContext } from "@/hooks/useOfflineSync";
 import { toast } from "sonner";
 
 export type IssuePriority = "urgent" | "high" | "medium" | "low";
-export type IssueStatus = "reported" | "under_investigation" | "approved" | "scheduled" | "in_progress" | "resolved";
+export type IssueStatus = "reported" | "under_investigation" | "approved" | "scheduled" | "in_progress" | "resolved" | "archived";
 
 export interface MaintenanceIssue extends AcknowledgementFields {
   id: string;

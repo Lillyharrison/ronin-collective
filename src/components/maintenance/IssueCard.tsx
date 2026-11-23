@@ -119,7 +119,7 @@ export function IssueCard({ issue, onClick, compact = false, onArchiveToggle }: 
               <p className="font-semibold text-foreground text-sm leading-snug line-clamp-2">{issue.title}</p>
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 <IssueStatusBadge status={issue.status} size="xs" />
-                {onArchiveToggle && issue.status === "resolved" && (
+                {onArchiveToggle && (issue.status === "resolved" || issue.status === "archived") && (
                   <span
                     role="button"
                     tabIndex={0}
@@ -178,7 +178,7 @@ export function IssueCard({ issue, onClick, compact = false, onArchiveToggle }: 
             <span className="text-[0.625rem] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
               {issue.category}
             </span>
-            {onArchiveToggle && issue.status === "resolved" && (
+            {onArchiveToggle && (issue.status === "resolved" || issue.status === "archived") && (
               <span
                 role="button"
                 tabIndex={0}

@@ -245,7 +245,7 @@ export function MaintenanceSection() {
   const toggleTableSort = (key: TableSortKey) => {
     setTableSort(prev => prev.key === key ? { key, dir: prev.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" });
   };
-  const STATUS_ORDER: Record<string, number> = { reported: 0, under_investigation: 1, approved: 2, scheduled: 3, in_progress: 3, resolved: 4 };
+  const STATUS_ORDER: Record<string, number> = { reported: 0, under_investigation: 1, approved: 2, scheduled: 3, in_progress: 3, resolved: 4, archived: 5 };
   const sortForTable = (list: MaintenanceIssue[]): MaintenanceIssue[] => {
     const { key, dir } = tableSort;
     const mul = dir === "asc" ? 1 : -1;
@@ -290,7 +290,7 @@ export function MaintenanceSection() {
     ["title", "description"],
   );
 
-  const openCount = displayIssues.filter(i => i.status !== "resolved").length;
+  const openCount = displayIssues.filter(i => i.status !== "resolved" && i.status !== "archived").length;
   const reportedCount = displayIssues.filter(i => i.status === "reported").length;
 
   const handleCreate = async (payload: Partial<MaintenanceIssue>) => {
@@ -308,6 +308,9 @@ export function MaintenanceSection() {
 
   const handleEdit = async (patch: Partial<MaintenanceIssue>) => {
     if (!editIssue) return false;
+    // Keep the archived flag in step when the status is changed from the edit form
+    if (patch.status === "archived") patch.is_archived = true;
+    else if (editIssue.status === "archived" && patch.status) patch.is_archived = false;
     const { error } = await updateIssue(editIssue.id, patch);
     if (!error) {
       setEditIssue(null);
@@ -342,6 +345,10 @@ export function MaintenanceSection() {
     if (issue.status === "reported" && newStatus === "approved" && !isAdmin && !isMasterAdmin) return;
     const patch: Partial<MaintenanceIssue> = { status: newStatus };
     if (newStatus === "resolved") patch.resolved_at = new Date().toISOString();
+    // Archiving (e.g. a cancelled repair) hides it from the active board and the
+    // PDF without marking it resolved; moving it back to any other status restores it.
+    if (newStatus === "archived") patch.is_archived = true;
+    else if (issue.status === "archived") patch.is_archived = false;
     if (newStatus === "scheduled" && scheduledDate) {
       patch.scheduled_date = dateInputToPlainDate(scheduledDate);
     } else if (newStatus !== "scheduled") {
@@ -434,7 +441,7 @@ export function MaintenanceSection() {
 
   // ─── Family read-only ─────────────────────────────────────────────────────────
   if (isFamily && !canManage) {
-    const openIssues = displayIssues.filter(i => i.status !== "resolved");
+    const openIssues = displayIssues.filter(i => i.status !== "resolved" && i.status !== "archived");
     return (
       <div className="animate-fade-in px-4 py-4">
         <div className="flex items-center justify-between mb-4">
@@ -593,7 +600,7 @@ export function MaintenanceSection() {
               <p className="text-xs text-muted-foreground mt-0.5">
                 {showResolved ? (
                   <>
-                    {displayIssues.filter(i => i.status === "resolved").length} {isL ? "resueltos" : "resolved"}
+                    {displayIssues.filter(i => i.status === "resolved" || i.status === "archived").length} {isL ? "resueltos" : "resolved"}
                     <button onClick={() => setShowResolved(false)} className="ml-2 text-gold hover:underline font-semibold">
                       ← {isL ? "Volver a activos" : "Back to active"}
                     </button>
@@ -614,7 +621,7 @@ export function MaintenanceSection() {
                   <>
                     {openCount} {isL ? "abiertos" : "open"}
                     <button onClick={() => setShowResolved(true)} className="ml-2 text-gold hover:underline">
-                      · {displayIssues.filter(i => i.status === "resolved").length} {isL ? "resueltos →" : "resolved →"}
+                      · {displayIssues.filter(i => i.status === "resolved" || i.status === "archived").length} {isL ? "resueltos →" : "resolved →"}
                     </button>
                     {reportedCount > 0 && (
                       <span className="ml-2 text-amber-400 font-semibold">· {reportedCount} {t("awaitingApproval")}</span>
@@ -808,8 +815,8 @@ export function MaintenanceSection() {
       {/* ─── Repairs content ─── */}
       {(() => {
         const viewIssues = showResolved
-          ? displayIssues.filter(i => i.status === "resolved")
-          : displayIssues.filter(i => i.status !== "resolved");
+          ? displayIssues.filter(i => i.status === "resolved" || i.status === "archived")
+          : displayIssues.filter(i => i.status !== "resolved" && i.status !== "archived");
         return loading ? (
         <div className="px-4 grid grid-cols-2 gap-3">
           {[1,2,3,4].map(i => <div key={i} className="h-48 bg-muted rounded-xl animate-pulse" />)}

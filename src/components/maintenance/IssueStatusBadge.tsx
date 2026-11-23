@@ -8,6 +8,7 @@ const STATUS_CONFIG: Record<IssueStatus, { label: string; className: string; dot
   scheduled:          { label: "Scheduled/In Progress", className: "bg-[hsl(270_60%_65%/0.12)] text-[hsl(270_60%_70%)] border-[hsl(270_60%_65%/0.3)]",                         dot: "bg-[hsl(270_60%_65%)]" },
   in_progress:        { label: "Scheduled/In Progress", className: "bg-[hsl(270_60%_65%/0.12)] text-[hsl(270_60%_70%)] border-[hsl(270_60%_65%/0.3)]",                         dot: "bg-[hsl(270_60%_65%)]" },
   resolved:           { label: "Resolved",            className: "bg-[hsl(var(--status-done)/0.12)] text-[hsl(var(--status-done))] border-[hsl(var(--status-done)/0.3)]",       dot: "bg-[hsl(var(--status-done))]" },
+  archived:           { label: "Archived",            className: "bg-muted text-muted-foreground border-border",                                                                dot: "bg-muted-foreground" },
 };
 
 const PRIORITY_CONFIG: Record<IssuePriority, { label: string; className: string }> = {

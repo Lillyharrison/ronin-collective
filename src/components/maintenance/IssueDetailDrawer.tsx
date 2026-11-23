@@ -30,6 +30,7 @@ const STATUSES: { value: IssueStatus; label: string; labelEs: string }[] = [
   { value: "approved",            label: "On hold",               labelEs: "En espera" },
   { value: "scheduled",           label: "Scheduled/In Progress", labelEs: "Programado/En Progreso" },
   { value: "resolved",            label: "Resolved",              labelEs: "Resuelto" },
+  { value: "archived",            label: "Archived",              labelEs: "Archivado" },
 ];
 
 export function IssueDetailDrawer({ issue, onClose, onEdit, onStatusChange, onArchiveToggle, onDelete, categories: _cats, embedded = false, hideAcknowledgement = false }: Props) {
@@ -79,7 +80,7 @@ export function IssueDetailDrawer({ issue, onClose, onEdit, onStatusChange, onAr
             <h2 className="font-semibold text-foreground text-base leading-snug">{issue.title}</h2>
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            {onArchiveToggle && issue.status === "resolved" && (
+            {onArchiveToggle && (issue.status === "resolved" || issue.status === "archived") && (
               <button
                 onClick={() => onArchiveToggle(issue, !issue.is_archived)}
                 title={issue.is_archived ? (isL ? "Desarchivar" : "Unarchive") : (isL ? "Archivar" : "Archive")}

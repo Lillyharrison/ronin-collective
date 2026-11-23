@@ -96,6 +96,7 @@ const STATUS_LABELS: Record<IssueStatus, string> = {
   scheduled:           "Scheduled/In Progress",
   in_progress:         "Scheduled/In Progress",
   resolved:            "Resolved",
+  archived:            "Archived",
 };
 
 const PRIORITY_LABELS: Record<string, string> = {
@@ -114,6 +115,7 @@ const STATUS_PILL: Record<string, { bg: [number, number, number]; text: [number,
   scheduled:           { bg: [237, 233, 254], text: [91, 33, 182] },   // purple
   in_progress:         { bg: [237, 233, 254], text: [91, 33, 182] },   // purple
   resolved:            { bg: [209, 250, 229], text: [6, 95, 70] },     // emerald
+  archived:            { bg: [243, 244, 246], text: [75, 85, 99] },    // grey
 };
 
 const PRIORITY_PILL: Record<string, { bg: [number, number, number]; text: [number, number, number] }> = {
@@ -522,6 +524,7 @@ function buildTileDoc(
     "scheduled",
     "in_progress",
     "resolved",
+    "archived",
   ];
   const groups = new Map<IssueStatus, MaintenanceIssue[]>();
   ctx.issues.forEach((i) => {
