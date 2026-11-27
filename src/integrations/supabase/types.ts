@@ -3119,6 +3119,23 @@ export type Database = {
         }
         Returns: string
       }
+      add_request_to_library: {
+        Args: {
+          _aliases?: string[]
+          _all_houses?: boolean
+          _asin?: string
+          _category?: string
+          _default_quantity?: string
+          _name: string
+          _notes?: string
+          _request_id: string
+          _size?: string
+          _substitutions_allowed?: boolean
+          _use_existing_item?: string
+          _website_url?: string
+        }
+        Returns: Json
+      }
       admin_access_check_person: { Args: { _target: string }; Returns: Json }
       admin_access_overview: { Args: never; Returns: Json }
       admin_clear_duplicate_notifications: {
@@ -3278,6 +3295,18 @@ export type Database = {
         Args: { _period_start: string; _staff_id: string }
         Returns: string
       }
+      library_similar_items: {
+        Args: { _name: string; _property_id?: string }
+        Returns: {
+          asin: string
+          id: string
+          image_url: string
+          name: string
+          property_ids: string[]
+          score: number
+          size: string
+        }[]
+      }
       mark_time_entry_not_worked: {
         Args: { _id: string; _why: string }
         Returns: undefined
@@ -3299,6 +3328,14 @@ export type Database = {
       reopen_timesheet: {
         Args: { _reason: string; _timesheet_id: string }
         Returns: undefined
+      }
+      request_repeat_counts: {
+        Args: never
+        Returns: {
+          last_at: string
+          name_key: string
+          times: number
+        }[]
       }
       revoke_user_sessions: { Args: { _uid: string }; Returns: number }
       round_work_hours: {
