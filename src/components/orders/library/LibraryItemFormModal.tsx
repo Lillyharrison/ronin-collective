@@ -35,7 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Trash2, Upload, Loader2, Package, Check } from "lucide-react";
+import { Trash2, Upload, Loader2, Package, Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useScopedProperties } from "@/hooks/useScopedProperties";
@@ -83,9 +83,11 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
 
   // Hydrate when item changes
   useEffect(() => {
+    setDuplicating(false);
     if (item) {
       setName(item.name);
       setCategory(item.category);
@@ -125,7 +127,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
   };
 
   const handleSave = async () => {
-    if (!name.trim()) return;
+    if (saving || !name.trim()) return;
     if (asin.trim() && !isValidAsin(asin.trim())) return;
     setSaving(true);
     const aliasArr = aliases
@@ -147,7 +149,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       search_aliases: aliasArr,
       property_ids: propertyIds,
     };
-    const result = item
+    const result = item && !duplicating
       ? await updateItem(item.id, payload)
       : await createItem(payload);
     setSaving(false);
@@ -171,7 +173,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
         <DialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {item
+              {item && !duplicating
                 ? isL ? "Editar artículo" : "Edit library item"
                 : isL ? "Nuevo artículo" : "New library item"}
             </DialogTitle>
@@ -400,7 +402,8 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
           </div>
 
           <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between sm:gap-2 pt-3 border-t">
-            {item ? (
+            {item && !duplicating ? (
+              <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="ghost"
@@ -411,6 +414,20 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
                 <Trash2 size={14} className="mr-1.5" />
                 {isL ? "Eliminar" : "Delete"}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving || uploading}
+                onClick={() => {
+                  setDuplicating(true);
+                  setConfirmDelete(false);
+                  setName((current) => `${current} (${isL ? "copia" : "copy"})`);
+                }}
+              >
+                <Copy className="mr-1.5 h-4 w-4" />
+                {isL ? "Duplicar" : "Duplicate"}
+              </Button>
+              </div>
             ) : <span />}
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
