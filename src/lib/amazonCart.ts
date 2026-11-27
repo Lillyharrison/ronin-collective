@@ -75,3 +75,17 @@ export function splitForAmazon(lines: ListLine[], lib: Map<string, LibInfo>) {
   }
   return { amazon, other };
 }
+
+/** Amazon code from a pasted link (/dp/, /gp/product/, /gp/aw/d/, ?asin=) or a raw 10-character code; null otherwise. */
+export function extractAmazonCode(input: string | null | undefined): string | null {
+  const s = String(input ?? "").trim();
+  if (!s) return null;
+  if (/^[A-Za-z0-9]{10}$/.test(s)) return s.toUpperCase();
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { return null; }
+  if (!/(^|\.)amazon\.[a-z.]{2,6}$/i.test(u.hostname)) return null;
+  const m = u.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d|ASIN|product)\/([A-Za-z0-9]{10})(?=[/?#]|$)/i);
+  if (m) return m[1].toUpperCase();
+  for (const [k, v] of u.searchParams) if (k.toLowerCase() === "asin" && /^[A-Za-z0-9]{10}$/.test(v)) return v.toUpperCase();
+  return null;
+}

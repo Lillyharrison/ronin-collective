@@ -15,12 +15,17 @@ import { toast } from 'sonner';
 import { byBatch, createOrderArgs, toggleQueueSelection, urgentFirst, type HouseRequest } from './logic';
 import { RequestThumbnail } from './RequesterOrders';
 import { useHouseRequests } from './useHouseRequests';
+import { useQuery } from '@tanstack/react-query';
+import { AddToLibrarySheet } from './AddToLibrarySheet';
+import { nameKey } from './addToLibrary';
 export function RequestsQueue({ onCreated, onRequest }: {onCreated:(id:string)=>void;onRequest:()=>void}) {
   const {canAdd,canEdit}=usePermissions();
   const {language}=useLanguage(); const es=language==='es';const {properties}=useScopedProperties();
   const data=useHouseRequests(null,true);const [selected,setSelected]=useState<string[]>([]);
   const [confirm,setConfirm]=useState(false);const [delivery,setDelivery]=useState('');const [busy,setBusy]=useState(false);
   const [photo,setPhoto]=useState<string|null>(null);const [cancel,setCancel]=useState<HouseRequest|null>(null);
+  const [addLib,setAddLib]=useState<HouseRequest|null>(null);
+  const repeats=useQuery({queryKey:['request-repeat-counts'],enabled:canEdit('orders'),queryFn:async()=>{const{data,error}=await supabase.rpc('request_repeat_counts' as never);if(error)throw error;return new Map(((data as {name_key:string;times:number}[]|null)??[]).map(r=>[r.name_key,r.times]));}});
   const location=useLocation(); const batch=new URLSearchParams(location.search).get('batch'); const [highlight,setHighlight]=useState<string|null>(null);
   const content=useContentTranslation(data.rows.flatMap(r=>[r.name === "Photo request" ? "" : r.name,r.notes??""]));
   const text=(s:string|null|undefined)=>content.text(photoRequestName(s??"",es));
@@ -45,7 +50,8 @@ export function RequestsQueue({ onCreated, onRequest }: {onCreated:(id:string)=>
         <div className="flex items-start gap-2"><label className="min-h-11 min-w-11 flex items-center justify-center"><Checkbox aria-label={`${es?'Seleccionar':'Select'} ${text(r.name)}`} checked={validSelected.includes(r.id)} onCheckedChange={()=>setSelected(s=>toggleQueueSelection(s,r,rows))}/></label>
         <RequestThumbnail row={r} library={[]} onClick={()=>setPhoto(r.photo_url)}/><div className="min-w-0 flex-1"><h4 className="break-words font-medium">{text(r.name)}</h4><p>× {r.quantity||'1'}</p>{r.urgent&&<span className="request-urgent">{es?'Urgente':'Urgent'}</span>}</div></div>
         {r.notes&&<p className="break-words mt-2">{text(r.notes)}</p>}<p className="text-muted-foreground text-sm mt-2 break-words">{data.names.get(r.created_by??'') || (es?'Solicitante':'Requester')} · {new Date(r.created_at).toLocaleString(es?'es-ES':'en-US',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</p>
-        <Button variant="ghost" className="min-h-11 text-destructive" onClick={()=>setCancel(r)}>{es?'Quitar':'Remove'}</Button>
+        <div className="flex flex-wrap items-center gap-2 mt-1">{r.library_item_id?<span className="rounded-full px-3 py-1 text-sm bg-green-600/15 text-green-700 dark:text-green-400">{es?'En la biblioteca':'In library'}</span>:<><Button variant="outline" className="min-h-11 h-auto whitespace-normal" onClick={()=>setAddLib(r)}>{es?'Añadir a la biblioteca':'Add to library'}</Button>{(repeats.data?.get(nameKey(r.name))??0)>=2&&<span className="rounded-full px-3 py-1 text-sm bg-muted text-muted-foreground">{es?`Pedido ${repeats.data?.get(nameKey(r.name))} veces`:`Asked ${repeats.data?.get(nameKey(r.name))} times`}</span>}</>}
+        <Button variant="ghost" className="min-h-11 text-destructive" onClick={()=>setCancel(r)}>{es?'Quitar':'Remove'}</Button></div>
       </article>)}</div></div>)}</div></section>;})}
     {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20"><Button className="min-h-16 w-full text-base" onClick={()=>setConfirm(true)}>{es?'Crear pedido':'Create order'} ({validSelected.length})</Button></div>}
     <Dialog open={confirm} onOpenChange={o=>{if(!busy)setConfirm(o);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'Crear pedido':'Create order'} ({validSelected.length})</DialogTitle></DialogHeader>
@@ -53,5 +59,6 @@ export function RequestsQueue({ onCreated, onRequest }: {onCreated:(id:string)=>
     </DialogContent></Dialog>
     <Dialog open={!!photo} onOpenChange={o=>{if(!o)setPhoto(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'Foto':'Photo'}</DialogTitle></DialogHeader>{photo&&<img src={photo} alt={es?'Foto de la solicitud':'Request photo'} className="object-contain min-h-0 max-h-[70dvh]"/>}</DialogContent></Dialog>
     <Dialog open={!!cancel} onOpenChange={o=>{if(!o&&!busy)setCancel(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'¿Quitar la solicitud?':'Remove request?'}</DialogTitle></DialogHeader><p>{text(cancel?.name)}</p><Button variant="destructive" className="mt-auto min-h-14" disabled={busy} onClick={remove}>{es?'Quitar':'Remove'}</Button></DialogContent></Dialog>
+    {addLib&&<AddToLibrarySheet row={addLib} es={es} houseName={properties.find(p=>p.id===addLib.property_id)?.name ?? (es?'Casa':'House')} onClose={()=>setAddLib(null)} onDone={()=>data.refresh()}/>}
   </div>;
 }
