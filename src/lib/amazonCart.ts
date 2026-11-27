@@ -1,6 +1,19 @@
 /** Amazon "Add to Cart" link helpers. No affiliate tag, no credentials; nothing about Amazon is stored. */
 export const ASIN_RE = /^[A-Z0-9]{10}$/;
 export const MAX_PER_LINK = 40;
+export const DEFAULT_SITE = "www.amazon.co.uk";
+export type AmazonChoice = "uk" | "us";
+/** True for a bare 10-character code (no link), which needs a UK/US choice before saving. */
+export const isBareAmazonCode = (s: string | null | undefined) => /^[A-Za-z0-9]{10}$/.test(String(s ?? "").trim());
+/** Full product link for a bare code on the chosen site. */
+export const amazonDpUrl = (code: string, choice: AmazonChoice) => `https://${choice === "uk" ? "www.amazon.co.uk" : "www.amazon.com"}/dp/${code.toUpperCase()}`;
+/** Website URL to save for an Amazon link-or-code input: the pasted link, a built link for a bare code with a choice, else null. */
+export function amazonWebsiteUrl(input: string, choice: AmazonChoice | null): string | null {
+  const s = input.trim();
+  if (!s) return null;
+  if (isBareAmazonCode(s)) return choice ? amazonDpUrl(s, choice) : null;
+  return /^https?:\/\//i.test(s) ? s : `https://${s}`;
+}
 const PATH_RE = /\/(?:dp|gp\/product|ASIN|product)\/([A-Za-z0-9]{10})(?=[/?#]|$)/i;
 
 export const isValidAsin = (s: string | null | undefined) => !!s && ASIN_RE.test(s);
@@ -24,10 +37,10 @@ export function parseAmazonUrl(url: string | null | undefined): { asin: string; 
   return m ? { asin: m[1].toUpperCase(), site } : null;
 }
 
-/** Stored asin first, else parsed from the link. Site comes from the link's domain, default amazon.com. */
+/** Stored asin first, else parsed from the link. Site comes from the link's domain, default amazon.co.uk. */
 export function resolveAmazon(item: { asin?: string | null; website_url?: string | null }): { asin: string; site: string } | null {
   const parsed = parseAmazonUrl(item.website_url);
-  if (isValidAsin(item.asin)) return { asin: item.asin as string, site: parsed?.site ?? amazonSite(item.website_url) ?? "www.amazon.com" };
+  if (isValidAsin(item.asin)) return { asin: item.asin as string, site: parsed?.site ?? amazonSite(item.website_url) ?? DEFAULT_SITE };
   return parsed;
 }
 

@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { extractAmazonCode } from '@/lib/amazonCart';
+import { extractAmazonCode, isBareAmazonCode, amazonWebsiteUrl, type AmazonChoice } from '@/lib/amazonCart';
 import { addToLibraryArgs, addedMessage } from './addToLibrary';
 import type { HouseRequest } from './logic';
 
@@ -32,6 +32,8 @@ export function AddToLibrarySheet({ row, houseName, es, onClose, onDone }: { row
   const [busy, setBusy] = useState(false);
   const code = extractAmazonCode(amazon);
   const amazonBad = !!amazon.trim() && !code;
+  const [site, setSite] = useState<AmazonChoice | null>(null);
+  const needSite = !!code && isBareAmazonCode(amazon) && !site;
 
   useEffect(() => {
     const n = name.trim(); if (n.length < 3) { setSimilar([]); return; }
@@ -46,7 +48,7 @@ export function AddToLibrarySheet({ row, houseName, es, onClose, onDone }: { row
   const submit = async (useExisting: string | null) => {
     if (busy) return; setBusy(true);
     try {
-      const args = addToLibraryArgs(row.id, { name: name || original || 'Item', category, size, defaultQuantity: qty, asin: code, allHouses, substitutions: subs, aliases }, useExisting);
+      const args = addToLibraryArgs(row.id, { name: name || original || 'Item', category, size, defaultQuantity: qty, asin: code, websiteUrl: code ? amazonWebsiteUrl(amazon, site) : null, allHouses, substitutions: subs, aliases }, useExisting);
       const { data, error } = await supabase.rpc('add_request_to_library' as never, args as never);
       if (error) throw error;
       toast.success(addedMessage(Number((data as { linked_requests?: number } | null)?.linked_requests ?? 1), es));
@@ -66,7 +68,7 @@ export function AddToLibrarySheet({ row, houseName, es, onClose, onDone }: { row
           {similar.map(s => <div key={s.id} className="flex items-center gap-3 border border-border rounded-lg p-2 min-w-0">
             {s.image_url ? <img src={s.image_url} alt="" className="h-12 w-12 rounded object-cover shrink-0" /> : <div className="h-12 w-12 rounded bg-muted shrink-0" />}
             <div className="min-w-0 flex-1"><p className="break-words">{s.name}</p>{s.size && <p className="text-sm text-muted-foreground break-words">{s.size}</p>}</div>
-            <Button variant="outline" className="min-h-11 h-auto whitespace-normal shrink-0" disabled={busy} onClick={() => submit(s.id)}>{es ? 'Usar este' : 'Use this one'}</Button>
+            <Button variant="outline" className="min-h-11 h-auto whitespace-normal shrink-0" disabled={busy || needSite} onClick={() => submit(s.id)}>{es ? 'Usar este' : 'Use this one'}</Button>
           </div>)}</div>}
         {row.photo_url && <img src={row.photo_url} alt={es ? 'Foto de la solicitud' : 'Request photo'} className="max-h-40 rounded object-contain" />}
         <label className="block space-y-1">{es ? 'Categoría' : 'Category'}<Select value={category} onValueChange={setCategory}><SelectTrigger className="h-12 text-base"><SelectValue /></SelectTrigger><SelectContent className="z-[90]">{CATEGORIES.map(([k, en, sp]) => <SelectItem key={k} value={k}>{es ? sp : en}</SelectItem>)}</SelectContent></Select></label>
@@ -78,6 +80,12 @@ export function AddToLibrarySheet({ row, houseName, es, onClose, onDone }: { row
         </div>
         <label className="block space-y-1">{es ? 'Enlace o código de Amazon' : 'Amazon link or code'}<Input className="h-12 text-base" value={amazon} onChange={e => setAmazon(e.target.value)} aria-invalid={amazonBad} /></label>
         {code && <p className="text-sm text-muted-foreground">{es ? 'Código' : 'Code'}: {code}</p>}
+        {code && isBareAmazonCode(amazon) && <div className="space-y-2" role="radiogroup" aria-label={es ? '¿Qué Amazon? Reino Unido o EE. UU.' : 'Which Amazon? UK or US'}>
+          <p className="font-medium">{es ? '¿Qué Amazon? Reino Unido o EE. UU.' : 'Which Amazon? UK or US'}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" role="radio" aria-checked={site === 'uk'} variant="outline" className={opt(site === 'uk')} onClick={() => setSite('uk')}>{es ? 'Reino Unido (amazon.co.uk)' : 'UK (amazon.co.uk)'}</Button>
+            <Button type="button" role="radio" aria-checked={site === 'us'} variant="outline" className={opt(site === 'us')} onClick={() => setSite('us')}>{es ? 'EE. UU. (amazon.com)' : 'US (amazon.com)'}</Button>
+          </div></div>}
         {amazonBad && <p className="text-sm text-destructive">{es ? 'No se encontró un código de 10 letras y números.' : 'No 10-character code found.'}</p>}
         <label className="flex items-center justify-between gap-3 min-h-11">{es ? 'Se permiten sustitutos' : 'Substitutions allowed'}<Switch checked={subs} onCheckedChange={setSubs} /></label>
         <div className="space-y-2"><p>{es ? 'También conocido como' : 'Also known as'}</p>
@@ -85,7 +93,7 @@ export function AddToLibrarySheet({ row, houseName, es, onClose, onDone }: { row
           <div className="flex gap-2 min-w-0"><Input className="h-12 text-base min-w-0" value={alias} onChange={e => setAlias(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addAlias(); } }} aria-label={es ? 'Otro nombre' : 'Another name'} /><Button type="button" variant="outline" className="min-h-12 shrink-0" onClick={addAlias}>{es ? 'Añadir' : 'Add'}</Button></div>
         </div>
       </div>
-      <Button className="min-h-14 shrink-0" disabled={busy || !name.trim() || amazonBad} onClick={() => submit(null)}>{similar.length ? (es ? 'Guardar como nuevo' : 'Save as new item') : (es ? 'Añadir a la biblioteca' : 'Add to library')}</Button>
+      <Button className="min-h-14 shrink-0" disabled={busy || !name.trim() || amazonBad || needSite} onClick={() => submit(null)}>{similar.length ? (es ? 'Guardar como nuevo' : 'Save as new item') : (es ? 'Añadir a la biblioteca' : 'Add to library')}</Button>
     </DialogContent>
   </Dialog>;
 }

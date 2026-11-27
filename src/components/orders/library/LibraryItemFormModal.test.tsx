@@ -18,6 +18,13 @@ describe("library editor Amazon code", () => {
     expect(asin.value).toBe("ABC");
     expect(screen.getByText("Must be 10 letters or digits.")).toBeTruthy();
   });
+  it("bare code with no link asks UK or US", () => {
+    render(<LibraryItemFormModal open item={null} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Amazon code (ASIN)"), { target: { value: "B07XJ8C8F5" } });
+    expect(screen.getByText("Which Amazon? UK or US")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "UK (amazon.co.uk)" }));
+    expect(screen.getByRole("radio", { name: "UK (amazon.co.uk)" }).getAttribute("aria-checked")).toBe("true");
+  });
   const item: OrderLibraryItem = {
     id: "original", name: "Trash bags", category: "cleaning", image_url: "https://example.com/bags.png",
     website_url: "https://www.amazon.com/dp/B07XJ8C8F5", asin: "B07XJ8C8F5", notes: "Kitchen",

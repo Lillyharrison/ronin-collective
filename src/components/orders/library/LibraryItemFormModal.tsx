@@ -5,7 +5,7 @@
  * a destructive Delete action when editing an existing item.
  */
 import { useEffect, useState } from "react";
-import { isValidAsin, parseAmazonUrl } from "@/lib/amazonCart";
+import { isValidAsin, parseAmazonUrl, amazonDpUrl, type AmazonChoice } from "@/lib/amazonCart";
 import {
   Dialog,
   DialogContent,
@@ -72,6 +72,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [asin, setAsin] = useState("");
+  const [site, setSite] = useState<AmazonChoice | null>(null);
   const [notes, setNotes] = useState("");
   const [defaultQty, setDefaultQty] = useState("");
   const [size, setSize] = useState("");
@@ -126,9 +127,12 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
     setUploading(false);
   };
 
+  // A bare code with no link needs a UK/US choice so it is never saved without a site.
+  const needSite = isValidAsin(asin.trim()) && !websiteUrl.trim() && !site;
   const handleSave = async () => {
     if (saving || !name.trim()) return;
     if (asin.trim() && !isValidAsin(asin.trim())) return;
+    if (needSite) return;
     setSaving(true);
     const aliasArr = aliases
       .split(",")
@@ -138,7 +142,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       name: name.trim(),
       category,
       image_url: imageUrl,
-      website_url: websiteUrl.trim() || null,
+      website_url: websiteUrl.trim() || (isValidAsin(asin.trim()) && site ? amazonDpUrl(asin.trim(), site) : null),
       asin: asin.trim() || null,
       notes: notes.trim() || null,
       default_quantity: defaultQty.trim() || null,
@@ -315,6 +319,18 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
               {!!asin && !isValidAsin(asin) && (
                 <p className="text-xs text-destructive mt-1">{isL ? "Debe tener 10 letras o números." : "Must be 10 letters or digits."}</p>
               )}
+              {isValidAsin(asin.trim()) && !websiteUrl.trim() && (
+                <div className="mt-2 space-y-1" role="radiogroup" aria-label={isL ? "¿Qué Amazon? Reino Unido o EE. UU." : "Which Amazon? UK or US"}>
+                  <p className="text-sm font-medium">{isL ? "¿Qué Amazon? Reino Unido o EE. UU." : "Which Amazon? UK or US"}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["uk", "us"] as const).map((k) => (
+                      <Button key={k} type="button" role="radio" aria-checked={site === k} variant="outline" className={`min-h-11 h-auto whitespace-normal ${site === k ? "border-gold bg-gold/10" : ""}`} onClick={() => setSite(k)}>
+                        {k === "uk" ? (isL ? "Reino Unido (amazon.co.uk)" : "UK (amazon.co.uk)") : (isL ? "EE. UU. (amazon.com)" : "US (amazon.com)")}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -433,7 +449,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
                 {isL ? "Cancelar" : "Cancel"}
               </Button>
-              <Button onClick={handleSave} disabled={saving || !name.trim() || (!!asin.trim() && !isValidAsin(asin.trim()))}>
+              <Button onClick={handleSave} disabled={saving || !name.trim() || (!!asin.trim() && !isValidAsin(asin.trim())) || needSite}>
                 {saving && <Loader2 size={14} className="mr-1.5 animate-spin" />}
                 {isL ? "Guardar" : "Save"}
               </Button>

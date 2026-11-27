@@ -26,7 +26,7 @@ describe("Send to Amazon cart", () => {
     expect(screen.getByText(/Empty your Amazon cart first/)).toBeTruthy();
     expect(screen.getByText("Choose the address above at checkout.")).toBeTruthy();
     const open = screen.getByText("Open Amazon with these items").closest("a")!;
-    expect(open.getAttribute("href")).toBe("https://www.amazon.com/gp/aws/cart/add.html?ASIN.1=B000000001&Quantity.1=3");
+    expect(open.getAttribute("href")).toBe("https://www.amazon.co.uk/gp/aws/cart/add.html?ASIN.1=B000000001&Quantity.1=3");
     expect(open.getAttribute("rel")).toContain("noopener");
     expect(open.getAttribute("target")).toBe("_blank");
     expect(screen.getByText("Link").closest("a")!.getAttribute("href")).toBe("https://shop.example/b");
@@ -39,5 +39,17 @@ describe("Send to Amazon cart", () => {
     fireEvent.click(screen.getByText("Open Amazon with these items"));
     fireEvent.click(screen.getByText(/mark as placed/));
     expect(onMarkPlaced).toHaveBeenCalled();
+  });
+  it("warns about mixed sites and labels each cart", () => {
+    const mix = new Map([["a", { asin: "B000000001" }], ["b", { asin: "B000000002" }], ["c", { asin: "B000000003", website_url: "https://www.amazon.com/dp/B000000003" }]]);
+    render(<AmazonCartView lines={[{ library_item_id: "a", name: "A" }, { library_item_id: "b", name: "B" }, { library_item_id: "c", name: "C" }]} lib={mix} house={null} />);
+    fireEvent.click(screen.getByText("Send to Amazon cart"));
+    expect(screen.getByText("2 items are on amazon.co.uk and 1 item is on amazon.com. They need separate carts.")).toBeTruthy();
+    expect(screen.getByText("Open amazon.co.uk (2 items)")).toBeTruthy();
+    expect(screen.getByText("Open amazon.com (1 item)")).toBeTruthy();
+  });
+  it("hides when required and no line has a code", () => {
+    render(<AmazonCartView requireAmazon lines={[{ library_item_id: "b", name: "B" }]} lib={lib} house={null} />);
+    expect(screen.queryByText("Send to Amazon cart")).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ describe("ASIN parsing", () => {
     expect(parseAmazonUrl("not a url")).toBeNull();
   });
   it("stored asin wins; parsed link is the fallback", () => {
-    expect(resolveAmazon({ asin: "B000000001", website_url: null })).toEqual({ asin: "B000000001", site: "www.amazon.com" });
+    expect(resolveAmazon({ asin: "B000000001", website_url: null })).toEqual({ asin: "B000000001", site: "www.amazon.co.uk" });
     expect(resolveAmazon({ asin: null, website_url: "https://www.amazon.de/dp/B000000002" })).toEqual({ asin: "B000000002", site: "www.amazon.de" });
     expect(resolveAmazon({ asin: null, website_url: "https://amzn.to/x" })).toBeNull();
   });
@@ -52,7 +52,7 @@ describe("cart links", () => {
   it("items without a code are excluded and listed with their links", () => {
     const lib = new Map([["a", { asin: "B000000001" }], ["b", { asin: null, website_url: "https://shop.example/x" }], ["c", { asin: null, website_url: "https://amzn.to/q", default_quantity: "4" }]]);
     const { amazon, other } = splitForAmazon([{ library_item_id: "a", name: "A", quantity: "2" }, { library_item_id: "b", name: "B" }, { library_item_id: "c", name: "C" }], lib);
-    expect(amazon).toEqual([{ name: "A", asin: "B000000001", site: "www.amazon.com", quantity: 2 }]);
+    expect(amazon).toEqual([{ name: "A", asin: "B000000001", site: "www.amazon.co.uk", quantity: 2 }]);
     expect(other).toEqual([{ name: "B", quantity: null, url: "https://shop.example/x" }, { name: "C", quantity: "4", url: "https://amzn.to/q" }]);
   });
 });
