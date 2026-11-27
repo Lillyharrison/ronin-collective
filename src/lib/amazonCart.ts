@@ -1,6 +1,5 @@
-/** Amazon "Add to Cart" link helpers. No affiliate tag, no credentials; nothing about Amazon is stored. */
+/** Amazon code and retailer link helpers. No affiliate tag, no credentials. */
 export const ASIN_RE = /^[A-Z0-9]{10}$/;
-export const MAX_PER_LINK = 40;
 export const DEFAULT_SITE = "www.amazon.co.uk";
 export type AmazonChoice = "uk" | "us";
 /** True for a bare 10-character code (no link), which needs a UK/US choice before saving. */
@@ -44,49 +43,19 @@ export function resolveAmazon(item: { asin?: string | null; website_url?: string
   return parsed;
 }
 
-/** First positive whole number in the text, else the default quantity's, else 1. */
-export function cartQuantity(qty: string | null | undefined, fallback?: string | null): number {
-  for (const s of [qty, fallback]) {
-    const m = String(s ?? "").match(/\d+/);
-    const n = m ? parseInt(m[0], 10) : 0;
-    if (n > 0) return Math.min(n, 999);
-  }
-  return 1;
-}
-
-export interface CartLine { name: string; asin: string; site: string; quantity: number }
-export interface CartLink { site: string; url: string; part: number; parts: number; count: number }
-
-/** One link per Amazon site, split into parts of at most 40 items. */
-export function buildCartLinks(lines: CartLine[]): CartLink[] {
-  const bySite = new Map<string, CartLine[]>();
-  for (const l of lines) bySite.set(l.site, [...(bySite.get(l.site) ?? []), l]);
-  const out: CartLink[] = [];
-  for (const [site, list] of bySite) {
-    const parts = Math.ceil(list.length / MAX_PER_LINK);
-    for (let p = 0; p < parts; p++) {
-      const chunk = list.slice(p * MAX_PER_LINK, (p + 1) * MAX_PER_LINK);
-      const qs = chunk.map((l, i) => `ASIN.${i + 1}=${encodeURIComponent(l.asin)}&Quantity.${i + 1}=${encodeURIComponent(String(l.quantity))}`).join("&");
-      out.push({ site, url: `https://${site}/gp/aws/cart/add.html?${qs}`, part: p + 1, parts, count: chunk.length });
-    }
-  }
-  return out;
-}
-
 export interface ListLine { library_item_id?: string | null; name: string; quantity?: string | null; photo_url?: string | null }
 export interface LibInfo { asin?: string | null; website_url?: string | null; default_quantity?: string | null }
 
-/** Split a house's list into Amazon lines and items without a code (with their own link, if any). */
-export function splitForAmazon(lines: ListLine[], lib: Map<string, LibInfo>) {
-  const amazon: CartLine[] = [];
-  const other: { name: string; quantity: string | null; url: string | null; photo?: string | null }[] = [];
-  for (const l of lines) {
-    const info = l.library_item_id ? lib.get(l.library_item_id) : undefined;
-    const az = info ? resolveAmazon(info) : null;
-    if (az) amazon.push({ name: l.name, asin: az.asin, site: az.site, quantity: cartQuantity(l.quantity, info?.default_quantity) });
-    else other.push({ name: l.name, quantity: l.quantity ?? info?.default_quantity ?? null, url: info?.website_url ?? null, ...(l.photo_url ? { photo: l.photo_url } : {}) });
-  }
-  return { amazon, other };
+/** Link to buy an item: its saved website first (any retailer), else amazon.co.uk/dp/CODE for a code, else null. */
+export function retailerLink(info: LibInfo | null | undefined): string | null {
+  const url = info?.website_url?.trim();
+  if (url) return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  return isValidAsin(info?.asin) ? `https://${DEFAULT_SITE}/dp/${info!.asin}` : null;
+}
+
+/** Host name without www, for button labels (e.g. "harrods.com"). */
+export function retailerHost(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./i, ""); } catch { return url; }
 }
 
 /** Amazon code from a pasted link (/dp/, /gp/product/, /gp/aw/d/, ?asin=) or a raw 10-character code; null otherwise. */

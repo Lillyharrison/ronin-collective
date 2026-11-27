@@ -18,7 +18,7 @@ import { useHouseRequests } from './useHouseRequests';
 import { useQuery } from '@tanstack/react-query';
 import { AddToLibrarySheet } from './AddToLibrarySheet';
 import { nameKey } from './addToLibrary';
-import { AmazonCartView } from '@/components/orders/AmazonCartButton';
+import { RetailerLinksView } from '@/components/orders/AmazonCartButton';
 export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
   const {canEdit}=usePermissions();
   const {language}=useLanguage(); const es=language==='es';const {properties}=useScopedProperties();
@@ -62,7 +62,7 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
         <Button variant="outline" className="min-h-11 border-gold text-gold hover:bg-gold/10" disabled={busy} onClick={()=>orderOne(r)}>{ordering===r.id?(es?'Pidiendo…':'Ordering…'):(es?'Pedido':'Ordered')}</Button>
         <Button variant="ghost" className="min-h-11 text-destructive" onClick={()=>setCancel(r)}>{es?'Quitar':'Remove'}</Button></div>
       </article>)}</div></div>)}</div></section>;})}
-    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20 flex flex-col sm:flex-row gap-2"><AmazonCartView requireAmazon className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 bg-card" lines={rows.filter(r=>validSelected.includes(r.id))} lib={amazonLib.data ?? new Map()} house={null}/><Button className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
+    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20 flex flex-col sm:flex-row gap-2"><RetailerLinksView requireLink className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 bg-card" lines={rows.filter(r=>validSelected.includes(r.id))} lib={amazonLib.data ?? new Map()}/><Button className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
     <Dialog open={confirm} onOpenChange={o=>{if(!busy)setConfirm(o);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</DialogTitle></DialogHeader>
       <div className="flex-1 min-h-0 overflow-y-auto space-y-3"><p className="text-muted-foreground">{properties.find(p=>p.id===rows.find(r=>validSelected.includes(r.id))?.property_id)?.name}</p>
       <ul className="space-y-1">{rows.filter(r=>validSelected.includes(r.id)).map(r=><li key={r.id} className="flex justify-between gap-3 min-w-0"><span className="break-words min-w-0">{text(r.name)}</span><span className="shrink-0">× {r.quantity||'1'}</span></li>)}</ul>
