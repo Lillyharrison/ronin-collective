@@ -3372,6 +3372,17 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      similar_open_repairs: {
+        Args: { _property_id: string; _title: string }
+        Returns: {
+          created_at: string
+          id: string
+          minutes_ago: number
+          score: number
+          status: string
+          title: string
+        }[]
+      }
       timesheet_overview: {
         Args: { _period_start: string }
         Returns: {
