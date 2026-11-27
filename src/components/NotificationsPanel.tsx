@@ -1,3 +1,4 @@
+import { notificationWindowStart, NOTIFICATION_LIST_LIMIT } from "@/lib/notificationWindow";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -86,9 +87,8 @@ export function NotificationsPanel({ open, onClose }: Props) {
   const load = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    // Cleanup old notifications silently
-    supabase.from("notifications").delete().eq("user_id", userId).lt("created_at", sevenDaysAgo);
+    // Old alerts are removed by a nightly database job; never delete here.
+    const since = notificationWindowStart();
 
     // Always filter by own user_id — prevents master_admin seeing duplicate rows
     // sent to other admins (RLS allows master_admin to read all, but we only want their own)
@@ -96,9 +96,9 @@ export function NotificationsPanel({ open, onClose }: Props) {
       .from("notifications")
       .select("id, title, body, type, is_read, created_at, action_url, entity_id, entity_type, property_id, actor_id, receipt_sent_at, property:properties(name)")
       .eq("user_id", userId)
-      .gte("created_at", sevenDaysAgo)
+      .gte("created_at", since)
       .order("created_at", { ascending: false })
-      .limit(60);
+      .limit(NOTIFICATION_LIST_LIMIT);
 
     const { data } = await query;
     setNotifications((data as Notification[]) ?? []);

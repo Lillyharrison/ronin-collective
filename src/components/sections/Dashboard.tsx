@@ -1,3 +1,4 @@
+import { notificationWindowStart } from "@/lib/notificationWindow";
 import { activeCount } from "@/lib/spanishDisplay";
 import { useNavigate } from "react-router-dom";
 import { orderNotificationPath } from "@/components/orders/requests/logic";
@@ -219,6 +220,7 @@ export function Dashboard() {
       .select("id, title, body, type, created_at, action_url, entity_id, entity_type, property_id, user_id, actor_id, receipt_sent_at, property:properties(name)")
       .eq("user_id", userId)
       .not("acknowledged_by", "cs", `{${userId}}`)
+      .gte("created_at", notificationWindowStart())
       .order("created_at", { ascending: false })
       .limit(10);
     setDashNotifs((data as DashNotification[]) ?? []);
@@ -253,6 +255,7 @@ export function Dashboard() {
         .select("id, title, body, type, created_at, action_url, entity_id, entity_type, property_id, user_id, actor_id, receipt_sent_at, property:properties(name)")
         .eq("user_id", userId)
         .not("acknowledged_by", "cs", `{${userId}}`)
+        .gte("created_at", notificationWindowStart())
         .order("created_at", { ascending: false })
         .limit(10),
 
@@ -363,6 +366,15 @@ export function Dashboard() {
         table: "notifications",
         filter: `user_id=eq.${userId}`,
       }, () => loadDashNotifs())
+      // A newer alert for the same item replaces the older row: drop the deleted one.
+      .on("postgres_changes", {
+        event: "DELETE",
+        schema: "public",
+        table: "notifications",
+      }, (payload: { old?: { id?: string } }) => {
+        const goneId = payload.old?.id;
+        if (goneId) setDashNotifs(prev => prev.filter(n => n.id !== goneId));
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [userId, loadDashNotifs]);
