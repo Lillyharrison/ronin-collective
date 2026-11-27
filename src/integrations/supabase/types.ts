@@ -1082,6 +1082,7 @@ export type Database = {
           created_at: string
           entity_id: string | null
           entity_type: string | null
+          history: Json
           id: string
           is_read: boolean
           property_id: string | null
@@ -1098,6 +1099,7 @@ export type Database = {
           created_at?: string
           entity_id?: string | null
           entity_type?: string | null
+          history?: Json
           id?: string
           is_read?: boolean
           property_id?: string | null
@@ -1114,6 +1116,7 @@ export type Database = {
           created_at?: string
           entity_id?: string | null
           entity_type?: string | null
+          history?: Json
           id?: string
           is_read?: boolean
           property_id?: string | null
