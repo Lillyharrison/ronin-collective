@@ -1,7 +1,8 @@
 import { plainDateKey, dateInputToPlainDate } from "@/lib/calendarTime";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { X, Upload, Camera, AlertTriangle, Search, Plus } from "lucide-react";
+import { X, Upload, Camera, AlertTriangle, Search, Plus, Check, Loader2 } from "lucide-react";
+import { fireLoggedConfetti } from "@/lib/confetti";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -22,11 +23,23 @@ interface Props {
   profiles: { id: string; name: string; avatar: string | null }[];
   existingIssues?: { id: string; title: string; created_at: string }[];
   mode?: "create" | "edit";
+  /** Opens an existing repair (repeat warning "View it"). */
+  onViewIssue?: (id: string) => void;
+}
+
+type SimilarRepair = { id: string; title: string; status: string; created_at: string; minutes_ago: number; score: number };
+
+export function friendlyAgo(minutes: number, lang: "en" | "es"): string {
+  const fmt = new Intl.RelativeTimeFormat(lang === "es" ? "es" : "en", { numeric: "always" });
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return fmt.format(-Math.max(1, m), "minute");
+  if (m < 60 * 24) return fmt.format(-Math.round(m / 60), "hour");
+  return fmt.format(-Math.round(m / 1440), "day");
 }
 
 function ModalContent({
   onClose, onSave, initial = {}, categories, onCategoryAdded,
-  properties, profiles, existingIssues = [], mode = "create",
+  properties, profiles, existingIssues = [], mode = "create", onViewIssue,
 }: Omit<Props, "open">) {
   const { userId, isAdmin, isMasterAdmin, isManager, canEdit } = usePermissions();
   const { t, language } = useLanguage();
@@ -56,7 +69,9 @@ function ModalContent({
   const [category, setCategory]       = useState(initial.category ?? "");
   const [priority, setPriority]       = useState<IssuePriority>(initial.priority ?? "medium");
   const [status, setStatus]           = useState<IssueStatus>(initial.status ?? "reported");
-  const [propertyId, setPropertyId]   = useState(initial.property_id ?? "");
+  const isCreate = mode === "create";
+  const singleHouse = isCreate && properties.length === 1 ? properties[0] : null;
+  const [propertyId, setPropertyId]   = useState(initial.property_id ?? singleHouse?.id ?? "");
   const [room, setRoom]               = useState(initial.location_detail ?? "");
   const [assignedTo, setAssignedTo]   = useState(initial.assigned_to ?? "");
   const [scheduledDate, setScheduled] = useState(
@@ -74,6 +89,30 @@ function ModalContent({
   const [newCatName, setNewCatName]   = useState("");
   const [newCatIcon, setNewCatIcon]   = useState("🔧");
   const [savingCat, setSavingCat]     = useState(false);
+
+  const saveLockRef = useRef(false);
+  const [logged, setLogged] = useState<{ title: string; house: string } | null>(null);
+  const [similar, setSimilar] = useState<SimilarRepair[]>([]);
+  const [dismissedTitle, setDismissedTitle] = useState<string | null>(null);
+
+  useEffect(() => { if (singleHouse && !propertyId) setPropertyId(singleHouse.id); }, [singleHouse, propertyId]);
+
+  const trimmedTitle = title.trim();
+  useEffect(() => {
+    if (!isCreate || !propertyId || trimmedTitle.length < 4) { setSimilar([]); return; }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase.rpc("similar_open_repairs", { _title: trimmedTitle, _property_id: propertyId });
+      if (!cancelled) setSimilar(error ? [] : ((data ?? []) as SimilarRepair[]));
+    }, 500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [isCreate, propertyId, trimmedTitle]);
+
+  const resetForAnother = () => {
+    setTitle(""); setDescription(""); setCategory(""); setPriority("medium"); setRoom("");
+    setAssignedTo(""); setScheduled(""); setRelated(""); setRelatedSch(""); setPhotos([]);
+    setSimilar([]); setDismissedTitle(null); setLogged(null);
+  };
 
   const photoRef       = useRef<HTMLInputElement>(null);
   const closeOutRef    = useRef<HTMLInputElement>(null);
@@ -127,9 +166,13 @@ function ModalContent({
   };
 
   const handleSave = async () => {
-    if (!title.trim() || !userId) return;
+    if (!title.trim() || !userId || saveLockRef.current) return;
+    if (isCreate && !propertyId) return;
+    saveLockRef.current = true;
     setSaving(true);
-    const saved = await onSave({
+    let saved: boolean | void = false;
+    try {
+    saved = await onSave({
       title:               title.trim(),
       description:         description || null,
       category:            category || "General",
@@ -147,9 +190,19 @@ function ModalContent({
       source:              initial.source ?? "manual",
       is_draft:            false,
     });
-    setSaving(false);
+    } catch (err) {
+      saved = false;
+      const message = err instanceof Error ? err.message : String(err);
+      const { toast } = await import("sonner");
+      toast.error(message);
+    } finally {
+      saveLockRef.current = false;
+      setSaving(false);
+    }
     if (saved === false) return;
-    onClose();
+    if (!isCreate) { onClose(); return; }
+    setLogged({ title: title.trim(), house: properties.find(p => p.id === propertyId)?.name ?? "" });
+    fireLoggedConfetti();
   };
 
   const filteredRelated = existingIssues.filter(i =>
@@ -169,6 +222,29 @@ function ModalContent({
         className="w-full sm:max-w-lg bg-background rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden h-[90dvh] sm:h-auto sm:max-h-[90dvh]"
         onClick={e => e.stopPropagation()}
       >
+        {logged ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col items-center justify-center text-center gap-4" data-testid="repair-logged-card">
+            <div className="w-20 h-20 rounded-full bg-[hsl(var(--status-done)/0.15)] flex items-center justify-center">
+              <Check size={44} className="text-[hsl(var(--status-done))]" strokeWidth={3} />
+            </div>
+            <h2 className="font-display text-2xl text-foreground">{isL ? "¡Registrado! Gracias." : "Logged! Thank you."}</h2>
+            <div className="space-y-1 max-w-full">
+              <p className="text-base font-semibold text-foreground break-words">{logged.title}</p>
+              {logged.house && <p className="text-sm text-muted-foreground break-words">{logged.house}</p>}
+            </div>
+            <p className="text-sm text-foreground">{isL ? "Se ha avisado al equipo." : "The team has been told."}</p>
+            <div className="w-full flex flex-col sm:flex-row gap-3 pt-2">
+              <button type="button" onClick={resetForAnother}
+                className="flex-1 min-h-11 rounded-xl border border-border py-3 text-sm font-medium text-foreground hover:bg-muted transition-colors">
+                {isL ? "Reportar otro" : "Report another"}
+              </button>
+              <button type="button" onClick={onClose}
+                className="flex-1 min-h-11 rounded-xl bg-[hsl(var(--gold)/0.9)] hover:bg-[hsl(var(--gold))] text-[hsl(var(--charcoal))] py-3 text-sm font-semibold transition-colors">
+                {isL ? "Listo" : "Done"}
+              </button>
+            </div>
+          </div>
+        ) : (<>
         {/* Sticky header */}
         <div className="flex-shrink-0 bg-background border-b border-border px-5 py-4 flex items-center justify-between">
           <div>
@@ -188,6 +264,29 @@ function ModalContent({
 
         {/* Scrollable body */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5">
+
+          {isCreate && (
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
+                {t("propertyLabel")} <span className="text-[hsl(var(--status-urgent))]">*</span>
+              </label>
+              {singleHouse ? (
+                <p className="text-base font-semibold text-foreground" data-testid="repair-house-label">{singleHouse.name}</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label={isL ? "Casa" : "House"}>
+                  {properties.map(p => (
+                    <button key={p.id} type="button" role="radio" aria-checked={propertyId === p.id}
+                      onClick={() => { setPropertyId(p.id); setRoom(""); }}
+                      className={`min-h-12 rounded-xl border px-4 py-3 text-base font-semibold text-left break-words transition-all ${
+                        propertyId === p.id ? "border-[hsl(var(--gold)/0.7)] bg-[hsl(var(--gold)/0.12)] text-[hsl(var(--gold))]" : "border-border text-foreground hover:border-[hsl(var(--gold)/0.3)]"
+                      }`}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Photo upload */}
           <div>
@@ -342,8 +441,8 @@ function ModalContent({
           </div>
 
           {/* Property + Room */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className={isCreate ? "grid grid-cols-1 gap-3" : "grid grid-cols-2 gap-3"}>
+            {!isCreate && <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
                 {t("propertyLabel")}
               </label>
@@ -353,7 +452,7 @@ function ModalContent({
                 <option value="">{isL ? "Todas / Desconocida" : "All / Unknown"}</option>
                 {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-            </div>
+            </div>}
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
                 {t("roomArea")}
@@ -491,17 +590,47 @@ function ModalContent({
 
         {/* Sticky footer */}
         <div className="flex-shrink-0 bg-background border-t border-border px-5 py-4">
+          {isCreate && similar.length > 0 && dismissedTitle !== trimmedTitle && (
+            <div className="mb-3 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 space-y-2 max-h-[35dvh] overflow-y-auto" data-testid="repeat-warning">
+              <p className="text-sm font-semibold text-foreground">{isL ? "Puede que ya esté reportado:" : "This may already be reported:"}</p>
+              {similar.map(s => {
+                const st = STATUSES.find(x => x.value === s.status);
+                return (
+                  <div key={s.id} className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-foreground break-words min-w-0 flex-1">{s.title}</span>
+                    <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{st ? (isL ? st.labelEs : st.label) : s.status}</span>
+                    <span className="text-xs text-muted-foreground">{friendlyAgo(s.minutes_ago, isL ? "es" : "en")}</span>
+                    {onViewIssue && (
+                      <button type="button" onClick={() => onViewIssue(s.id)}
+                        className="min-h-11 rounded-lg border border-[hsl(var(--gold)/0.5)] px-3 text-sm font-medium text-[hsl(var(--gold))]">
+                        {isL ? "Verlo" : "View it"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              <button type="button" onClick={() => setDismissedTitle(trimmedTitle)}
+                className="min-h-11 w-full rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted">
+                {isL ? "Reportar de todos modos" : "Report anyway"}
+              </button>
+            </div>
+          )}
+          {isCreate && !propertyId && (
+            <p className="mb-2 text-sm text-[hsl(var(--status-urgent))] text-center">{isL ? "Elige una casa" : "Choose a house"}</p>
+          )}
           <div className="flex gap-3">
             <button onClick={onClose}
               className="flex-1 rounded-xl border border-border py-3 text-sm font-medium text-muted-foreground hover:bg-muted transition-colors">
               {t("cancel")}
             </button>
-            <button onClick={handleSave} disabled={!title.trim() || saving}
-              className="flex-1 rounded-xl bg-[hsl(var(--gold)/0.9)] hover:bg-[hsl(var(--gold))] text-[hsl(var(--charcoal))] py-3 text-sm font-semibold transition-colors disabled:opacity-50">
+            <button onClick={handleSave} disabled={!title.trim() || saving || (isCreate && !propertyId)} aria-busy={saving}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--gold)/0.9)] hover:bg-[hsl(var(--gold))] text-[hsl(var(--charcoal))] py-3 text-sm font-semibold transition-colors disabled:opacity-50">
+              {saving && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
               {saving ? (isL ? "Guardando…" : "Saving…") : t("save")}
             </button>
           </div>
         </div>
+        </>)}
       </div>
     </div>
   );

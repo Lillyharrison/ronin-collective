@@ -18,6 +18,7 @@ import {
 import { useActiveRulesForDashboard } from "@/hooks/usePropertyRules";
 import { cn } from "@/lib/utils";
 
+import { toast } from "sonner";
 import { IssueModal } from "@/components/maintenance/IssueModal";
 import { useScopedProperties } from "@/hooks/useScopedProperties";
 import { filterAssignableStaff } from "@/lib/assignableStaff";
@@ -477,6 +478,7 @@ export function Dashboard() {
           onSave={async (payload) => {
             if (!userId || !canAdd("maintenance")) return;
             const { data: issue, error } = await createIssue({ ...payload, reported_by: userId } as Parameters<typeof createIssue>[0]);
+            if (error) toast.error(error.message);
             if (error || !issue) return false;
             if (navigator.onLine) await notifyRepairCreated(issue, userId, language);
             return true;
@@ -485,6 +487,7 @@ export function Dashboard() {
           properties={scopedProperties}
           profiles={issueAssignees}
           mode="create"
+          onViewIssue={(id) => { setReportIssueOpen(false); setPendingMaintenanceIssueId(id); setActiveSection("maintenance"); }}
         />
       )}
 

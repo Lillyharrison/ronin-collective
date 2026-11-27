@@ -295,7 +295,8 @@ export function MaintenanceSection() {
 
   const handleCreate = async (payload: Partial<MaintenanceIssue>) => {
     if (!userId) return false;
-    const { data: newIssue } = await createIssue({ ...payload, reported_by: userId } as Parameters<typeof createIssue>[0]);
+    const { data: newIssue, error: createError } = await createIssue({ ...payload, reported_by: userId } as Parameters<typeof createIssue>[0]);
+    if (createError) toast.error(createError.message);
     if (newIssue) {
       const key = `create-${newIssue.id}`;
       if (notifyingRef.current.has(key)) return;
@@ -304,6 +305,14 @@ export function MaintenanceSection() {
       setTimeout(() => notifyingRef.current.delete(key), 5000);
     }
     return Boolean(newIssue);
+  };
+
+  const viewSimilarIssue = async (id: string) => {
+    const found = issues.find(i => i.id === id) ?? await fetchIssueForDetail(id);
+    if (!found) { toast.error(language === "es" ? "No tienes acceso a esa reparación" : "You can't open that repair"); return; }
+    setModalOpen(false); setEditIssue(null);
+    setActiveTab("repairs");
+    setDetailIssue(found);
   };
 
   const handleEdit = async (patch: Partial<MaintenanceIssue>) => {
@@ -489,7 +498,7 @@ export function MaintenanceSection() {
           categories={categories} onCategoryAdded={fetchIssues}
           properties={properties} profiles={profiles}
           existingIssues={issues.map(i => ({ id: i.id, title: i.title, created_at: i.created_at }))}
-          mode={editIssue ? "edit" : "create"} />
+          mode={editIssue ? "edit" : "create"} onViewIssue={viewSimilarIssue} />
         {detailIssue && (
           <IssueDetailDrawer issue={detailIssue} onClose={() => setDetailIssue(null)}
             onEdit={canManage ? openIssueEditor : undefined}
@@ -578,7 +587,7 @@ export function MaintenanceSection() {
           categories={categories} onCategoryAdded={fetchIssues}
           properties={properties} profiles={profiles}
           existingIssues={issues.map(i => ({ id: i.id, title: i.title, created_at: i.created_at }))}
-          mode={editIssue ? "edit" : "create"} />
+          mode={editIssue ? "edit" : "create"} onViewIssue={viewSimilarIssue} />
         {detailIssue && (
           <IssueDetailDrawer issue={detailIssue} onClose={() => setDetailIssue(null)}
             onEdit={canManage ? openIssueEditor : undefined}
@@ -1030,7 +1039,7 @@ export function MaintenanceSection() {
         properties={properties}
         profiles={profiles}
         existingIssues={issues.map(i => ({ id: i.id, title: i.title, created_at: i.created_at }))}
-        mode={editIssue ? "edit" : "create"}
+        mode={editIssue ? "edit" : "create"} onViewIssue={viewSimilarIssue}
       />
 
       {detailIssue && (

@@ -48,3 +48,22 @@ export function fireMiniConfetti(x = 0.5, y = 0.5) {
     scalar: 0.8,
   });
 }
+
+/** True when the device asks for reduced motion. */
+export function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** ~2 second celebration for a logged repair; skipped for reduced motion. Returns whether it fired. */
+export function fireLoggedConfetti(): boolean {
+  if (prefersReducedMotion()) return false;
+  const colors = ["#C9A84C", "#1C1D20", "#F5F0E8", "#3FA66B"];
+  const end = Date.now() + 2000;
+  const frame = () => {
+    confetti({ particleCount: 4, angle: 60, spread: 60, origin: { x: 0, y: 0.7 }, colors, zIndex: 200 });
+    confetti({ particleCount: 4, angle: 120, spread: 60, origin: { x: 1, y: 0.7 }, colors, zIndex: 200 });
+    if (Date.now() < end) requestAnimationFrame(frame);
+  };
+  frame();
+  return true;
+}
