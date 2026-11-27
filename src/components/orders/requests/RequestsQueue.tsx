@@ -26,6 +26,7 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
   const [confirm,setConfirm]=useState(false);const [delivery,setDelivery]=useState('');const [busy,setBusy]=useState(false);
   const [photo,setPhoto]=useState<string|null>(null);const [cancel,setCancel]=useState<HouseRequest|null>(null);
   const [addLib,setAddLib]=useState<HouseRequest|null>(null);
+  const [ordering,setOrdering]=useState<string|null>(null);
   const repeats=useQuery({queryKey:['request-repeat-counts'],enabled:canEdit('orders'),queryFn:async()=>{const{data,error}=await supabase.rpc('request_repeat_counts' as never);if(error)throw error;return new Map(((data as {name_key:string;times:number}[]|null)??[]).map(r=>[r.name_key,r.times]));}});
   const amazonIds=[...new Set(data.rows.filter(r=>selected.includes(r.id)&&r.library_item_id).map(r=>r.library_item_id as string))];
   const amazonLib=useQuery({queryKey:['request-amazon-lib',amazonIds],enabled:confirm&&amazonIds.length>0,queryFn:async()=>{const{data,error}=await supabase.from('order_library_items').select('id,asin,website_url,default_quantity').in('id',amazonIds).limit(amazonIds.length);if(error)throw error;return new Map((data??[]).map(r=>[r.id,r]));}});
@@ -39,6 +40,11 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
     const args=createOrderArgs(validSelected,rows,delivery);const{data:id,error}=await supabase.rpc('create_order_from_requests',args);
     if(error||!id)throw error;await data.refresh();setConfirm(false);setSelected([]);setDelivery('');toast.success(es?'Marcado como pedido':'Marked as ordered');onCreated?.();
   }catch{toast.error(es?'No se pudo marcar como pedido. Vuelve a intentarlo.':'Could not mark as ordered. Please try again.');}finally{setBusy(false);}};
+  const orderOne=async(r:HouseRequest)=>{if(busy||ordering)return;setBusy(true);setOrdering(r.id);try{
+    const args=createOrderArgs([r.id],rows,'');const{data:id,error}=await supabase.rpc('create_order_from_requests',args);
+    if(error||!id)throw error;
+    setSelected(s=>s.filter(x=>x!==r.id));await data.refresh();toast.success(es?'Marcado como pedido':'Marked as ordered');
+  }catch{toast.error(es?'No se pudo marcar como pedido. Vuelve a intentarlo.':'Could not mark as ordered. Please try again.');}finally{setBusy(false);setOrdering(null);}};
   const remove=async()=>{if(!cancel||busy)return;setBusy(true);try{const{data:row,error}=await supabase.from('shopping_list_items').update({status:'cancelled'}).eq('id',cancel.id).eq('status','requested').select('id').single();if(error||!row)throw error;await data.refresh();setCancel(null);}catch{toast.error(es?'No se pudo quitar.':'Could not remove.');}finally{setBusy(false);}};
   if (!canEdit("orders")) return null;
   return <div className="px-4 py-4 pb-32 max-w-3xl mx-auto min-w-0 text-base">
@@ -53,6 +59,7 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
         <RequestThumbnail row={r} library={[]} onClick={()=>setPhoto(r.photo_url)}/><div className="min-w-0 flex-1"><h4 className="break-words font-medium">{text(r.name)}</h4><p>× {r.quantity||'1'}</p>{r.urgent&&<span className="request-urgent">{es?'Urgente':'Urgent'}</span>}</div></div>
         {r.notes&&<p className="break-words mt-2">{text(r.notes)}</p>}<p className="text-muted-foreground text-sm mt-2 break-words">{data.names.get(r.created_by??'') || (es?'Solicitante':'Requester')} · {new Date(r.created_at).toLocaleString(es?'es-ES':'en-US',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</p>
         <div className="flex flex-wrap items-center gap-2 mt-1">{r.library_item_id?<span className="rounded-full px-3 py-1 text-sm bg-green-600/15 text-green-700 dark:text-green-400">{es?'En la biblioteca':'In library'}</span>:<><Button variant="outline" className="min-h-11 h-auto whitespace-normal" onClick={()=>setAddLib(r)}>{es?'Añadir a la biblioteca':'Add to library'}</Button>{(repeats.data?.get(nameKey(r.name))??0)>=2&&<span className="rounded-full px-3 py-1 text-sm bg-muted text-muted-foreground">{es?`Pedido ${repeats.data?.get(nameKey(r.name))} veces`:`Asked ${repeats.data?.get(nameKey(r.name))} times`}</span>}</>}
+        <Button variant="outline" className="min-h-11 border-gold text-gold hover:bg-gold/10" disabled={busy} onClick={()=>orderOne(r)}>{ordering===r.id?(es?'Pidiendo…':'Ordering…'):(es?'Pedido':'Ordered')}</Button>
         <Button variant="ghost" className="min-h-11 text-destructive" onClick={()=>setCancel(r)}>{es?'Quitar':'Remove'}</Button></div>
       </article>)}</div></div>)}</div></section>;})}
     {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20"><Button className="min-h-16 w-full text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
