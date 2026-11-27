@@ -5,6 +5,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnreadCount } from "@/hooks/useUnreadCount";
 import { RoninR } from "@/components/RoninLogo";
+import { useViewportReanchor } from "@/hooks/useViewportReanchor";
 import { Home, Wrench, MessageCircle, User } from "lucide-react";
 
 const PROPERTY_ICON = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
@@ -34,10 +35,13 @@ export function BottomNav() {
     return canSee(tab.section);
   });
 
+  const navRef = useViewportReanchor<HTMLElement>();
+
   return (
     <nav
+      ref={navRef}
       className="fixed bottom-0 left-0 right-0 z-40 bg-charcoal border-t border-charcoal-light"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)", transform: "translateZ(0)", willChange: "transform" }}
     >
       <div className="flex items-center h-16 px-2">
         {tabs.map((tab) => {

@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { ActiveSection } from "@/contexts/NavigationContext";
 import {
   Clock, ShoppingBag, TriangleAlert, CheckSquare,
-  Activity, Zap, Shield, ClipboardList, X, Bell, Trash2,
+  Activity, Shield, ClipboardList, X, Bell, Trash2,
   Pencil, Check, ExternalLink, MapPin, Car, CalendarClock,
   Home, Building2, Wrench, User, Plane, BookOpen, Package,
   Shirt, UsersRound, Users, FileSpreadsheet, Brain, BarChart3,
@@ -32,16 +32,6 @@ import { isNotificationDetailType } from "@/lib/notificationDetail";
 import { ClockQuickAction } from "@/components/clock/ClockQuickAction";
 import { selectShortcuts } from "@/lib/dashboardShortcuts";
 import { NotificationAcknowledgement, ReceiptSwipeRow, RECEIPT_CHANGED, type ReceiptNotification } from "@/components/notifications/NotificationAcknowledgement";
-
-interface FeedEvent {
-  id: string;
-  event_type: string;
-  entity_type: string | null;
-  payload: Record<string, unknown> | null;
-  created_at: string;
-  property_id: string | null;
-  propertyName?: string;
-}
 
 interface DashNotification {
   property_id?: string | null;
@@ -154,29 +144,6 @@ interface TaglineOverride {
   expiresAt: string | null; // ISO date string or null (permanent until cleared)
 }
 
-function friendlyEventLabel(event: FeedEvent, language: string): string {
-  const type = event.event_type;
-  const prop = event.propertyName ?? "—";
-  const map: Record<string, [string, string]> = {
-    task_created:   ["Task created",              "Tarea creada"],
-    task_completed: ["Task completed",             "Tarea completada"],
-    task_updated:   ["Task updated",              "Tarea actualizada"],
-    csv_import:     ["Tasks imported via CSV",    "Tareas importadas por CSV"],
-    user_invited:   ["New team member invited",   "Nuevo miembro invitado"],
-    issue_reported: ["Issue reported",            "Problema reportado"],
-  };
-  const [en, es] = map[type] ?? [type, type];
-  const label = language === "es" ? es : en;
-  return prop !== "—" ? `${label} — ${prop}` : label;
-}
-
-function eventDotColor(eventType: string): string {
-  if (eventType.includes("completed")) return "bg-status-done";
-  if (eventType.includes("urgent") || eventType.includes("issue")) return "bg-status-urgent";
-  if (eventType.includes("import") || eventType.includes("invited")) return "bg-gold";
-  return "bg-muted-foreground";
-}
-
 export function Dashboard() {
   const navigate = useNavigate();
   const { language, t } = useLanguage();
@@ -189,8 +156,6 @@ export function Dashboard() {
   const { categories: maintenanceCategories, createIssue } = useMaintenanceIssues();
 
   const [pendingCount, setPendingCount] = useState<number | null>(null);
-  const [feedEvents, setFeedEvents] = useState<FeedEvent[]>([]);
-  const [feedLoading, setFeedLoading] = useState(true);
   const [reportIssueOpen, setReportIssueOpen] = useState(false);
   const [userQuickActions, setUserQuickActions] = useState<string[] | null>(null);
   const [qaLoading, setQaLoading] = useState(true);
@@ -271,21 +236,12 @@ export function Dashboard() {
         .eq("key", "principal_user_id")
         .maybeSingle(),
 
-      // 6. Activity feed (admins only — null result ignored below)
-      isAdmin
-        ? supabase
-            .from("system_events")
-            .select("id, event_type, entity_type, payload, created_at, property_id")
-            .order("created_at", { ascending: false })
-            .limit(10)
-        : Promise.resolve({ data: null }),
     ]).then(async ([
       { count: taskCount },
       { data: profileData },
       { data: notifsData },
       { data: taglineSetting },
       { data: principalSetting },
-      { data: eventsData },
     ]) => {
       // 1. Pending count
       setPendingCount(taskCount ?? 0);
@@ -331,27 +287,6 @@ export function Dashboard() {
         setPrincipalLocation(null);
       }
 
-      // 6. Activity feed
-      if (eventsData) {
-        const canSeeAllProps = isMasterAdmin;
-        // Scope feed to events on properties the user has visibility into (events with no property stay visible).
-        const scopedEvents = canSeeAllProps
-          ? eventsData
-          : eventsData.filter((e: { property_id: string | null }) =>
-              !e.property_id || assignedPropertyIds.includes(e.property_id));
-        const propIds = [...new Set(scopedEvents.map((e: { property_id: string | null }) => e.property_id).filter(Boolean))] as string[];
-        let propNames: Record<string, string> = {};
-        if (propIds.length) {
-          const { data: props } = await supabase.from("properties").select("id, name").in("id", propIds);
-          (props ?? []).forEach((p: { id: string; name: string }) => { propNames[p.id] = p.name; });
-        }
-        setFeedEvents(scopedEvents.map((e: FeedEvent) => ({
-          ...e,
-          payload: e.payload as Record<string, unknown> | null,
-          propertyName: e.property_id ? propNames[e.property_id] : undefined,
-        })));
-      }
-      setFeedLoading(false);
     });
   }, [userId, isAdmin, isMasterAdmin, assignedPropertyIds, permLoading]);
 
@@ -808,46 +743,6 @@ export function Dashboard() {
       </div>
 
 
-      {/* Global Feed — admin only */}
-      {isAdmin && (
-        <div className="mx-4 mt-6 rounded-xl bg-charcoal border border-charcoal-light overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-charcoal-light">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-status-done animate-pulse" />
-              <span className="text-cream text-xs font-semibold tracking-widest uppercase">
-                {language === "es" ? "Feed Global" : "Global Feed"}
-              </span>
-            </div>
-            <span className="text-cream/30 text-[0.625rem] flex items-center gap-1">
-              <Zap size={10} /> {language === "es" ? "En vivo" : "Live"}
-            </span>
-          </div>
-
-          {feedLoading ? (
-            <div className="p-4 space-y-3">
-              {[1, 2, 3].map((i) => <div key={i} className="h-8 rounded bg-charcoal-light animate-pulse" />)}
-            </div>
-          ) : feedEvents.length === 0 ? (
-            <div className="px-4 py-6 text-center">
-              <p className="text-cream/30 text-xs">{language === "es" ? "Sin actividad aún" : "No activity yet"}</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-charcoal-light">
-              {feedEvents.map((event) => (
-                <div key={event.id} className="flex items-start gap-3 px-4 py-3">
-                  <div className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${eventDotColor(event.event_type)}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-cream/80 text-xs truncate">{friendlyEventLabel(event, language)}</p>
-                    <p className="text-cream/30 text-[0.625rem] mt-0.5">
-                      {new Date(event.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

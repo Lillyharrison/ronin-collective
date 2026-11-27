@@ -260,14 +260,14 @@ export function AppShell() {
   const showDetail = !!checklistDetailId && !!detailTemplate;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-[100dvh] bg-background">
       <Sidebar />
       <Header title={showDetail ? undefined : title} />
       {user?.id && <PushPromptBanner userId={user.id} />}
       <OfflineBanner />
 
       <main
-        className={activeSection === "messages" ? "h-[100dvh] overflow-hidden" : "min-h-screen pb-20"}
+        className={activeSection === "messages" ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh] pb-20"}
         style={{
           paddingTop: "calc(var(--app-header-h, 56px) + var(--push-banner-h, 0px))",
         }}
