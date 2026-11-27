@@ -15,6 +15,8 @@ import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { logger } from "@/lib/logger";
 import type { OrderLibraryItem } from "@/hooks/useOrderLibrary";
+import { useScopedProperties } from "@/hooks/useScopedProperties";
+import { defaultQuantity, requestPayload } from "@/components/orders/requests/logic";
 
 interface Props {
   item: OrderLibraryItem;
@@ -31,31 +33,30 @@ export function AddToShoppingListSheet({ item, open, onClose, onAdded }: Props) 
   const [quantity, setQuantity] = useState(item.default_quantity ?? "");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const { properties } = useScopedProperties();
+  const [house, setHouse] = useState<string>(properties.length === 1 ? properties[0].id : "");
+  const houseId = properties.length === 1 ? properties[0].id : house;
 
   const handleAdd = async () => {
     setSubmitting(true);
     const { data: auth } = await supabase.auth.getUser();
     const userId = auth.user?.id;
+    if (!houseId) { setSubmitting(false); return; }
     if (!userId) {
       toast.error(isL ? "Inicia sesión." : "You must be signed in.");
       setSubmitting(false);
       return;
     }
-    const { error } = await supabase.from("shopping_list_items").insert({
-      name: item.name,
-      category: item.category,
-      quantity: quantity.trim() || null,
-      notes: notes.trim() || item.notes || null,
-      library_item_id: item.id,
-      created_by: userId,
-    });
+    // Same draft line the staff Request screen creates; it goes out through My list > Send list.
+    const payload = requestPayload({ houseId, userId, name: item.name, quantity: defaultQuantity(quantity), notes: notes.trim() || item.notes || "", libraryItem: { id: item.id, category: item.category } as never });
+    const { error } = await supabase.from("shopping_list_items").insert(payload);
     setSubmitting(false);
     if (error) {
       logger.error("[AddToShoppingListSheet] insert failed", error);
       toast.error(error.message ?? (isL ? "No se pudo agregar." : "Could not add to list."));
       return;
     }
-    toast.success(isL ? "Agregado a la lista de compras." : "Added to shopping list.");
+    toast.success(isL ? "Añadido a Mi lista. Envíala cuando esté lista." : "Added to My list. Send it when ready.");
     onAdded?.();
     onClose();
   };
@@ -65,7 +66,7 @@ export function AddToShoppingListSheet({ item, open, onClose, onAdded }: Props) 
       <DialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg">
-            {isL ? "Agregar a lista de compras" : "Add to shopping list"}
+            {isL ? "Añadir a Mi lista" : "Add to My list"}
           </DialogTitle>
         </DialogHeader>
 
@@ -79,6 +80,13 @@ export function AddToShoppingListSheet({ item, open, onClose, onAdded }: Props) 
             )}
           </div>
 
+          {properties.length > 1 && <div className="space-y-1.5">
+            <Label htmlFor="house">{isL ? "Casa" : "House"}</Label>
+            <select id="house" value={house} onChange={e => setHouse(e.target.value)} className="w-full min-h-11 rounded-md border border-input bg-background px-3 text-base">
+              <option value="">{isL ? "Elige una casa" : "Choose a house"}</option>
+              {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>}
           <div className="space-y-1.5">
             <Label htmlFor="qty">{isL ? "Cantidad" : "Quantity"}</Label>
             <Input
@@ -108,7 +116,7 @@ export function AddToShoppingListSheet({ item, open, onClose, onAdded }: Props) 
           <Button variant="outline" onClick={onClose} className="flex-1">
             {isL ? "Cancelar" : "Cancel"}
           </Button>
-          <Button onClick={handleAdd} disabled={submitting} className="flex-1">
+          <Button onClick={handleAdd} disabled={submitting || !houseId} className="flex-1">
             {submitting ? (isL ? "Agregando…" : "Adding…") : (isL ? "Agregar" : "Add")}
           </Button>
         </div>

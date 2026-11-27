@@ -5,10 +5,10 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { type HouseRequest, type RequestLibraryItem } from './logic';
 export const REQUEST_COLUMNS = 'id,name,category,quantity,notes,property_id,created_by,library_item_id,photo_url,urgent,status,order_id,created_at,ordered_at,received_at,received_by,batch_id,sent_at';
 export const REQUEST_ORDER_COLUMNS = 'id,title,description,property_id,status,expected_delivery,delivered_at,carrier,tracking_number,tracking_url,packing_list,notes,created_at,assigned_to,property:properties(name),assignee:profiles!orders_assigned_to_fkey(full_name)';
-export function useHouseRequests(house: string | null, management = false) {
+export function useHouseRequests(house: string | null, management = false, stage: 'requested' | 'ordered' | 'received' = 'requested') {
   const { userId } = usePermissions(); const qc = useQueryClient();
   const query = useQuery({
-    queryKey: ['house-requests', userId, management ? 'queue' : house], enabled: !!userId && (management || !!house),
+    queryKey: ['house-requests', userId, management ? `queue-${stage}` : house], enabled: !!userId && (management || !!house),
     queryFn: async () => {
       // Page through the bounded active list; received history is just seven days.
       const rows: HouseRequest[] = [];
@@ -16,7 +16,7 @@ export function useHouseRequests(house: string | null, management = false) {
       for (let from = 0; ; from += 100) {
         let q = supabase.from('shopping_list_items').select(REQUEST_COLUMNS);
         if (house) q = q.eq('property_id', house);
-        q = management ? q.eq('status', 'requested') : q.or(`and(status.eq.draft,created_by.eq.${userId}),status.in.(requested,ordered),and(status.eq.received,received_at.gte.${since})`);
+        q = management ? (stage === 'received' ? q.eq('status', 'received').gte('received_at', new Date(Date.now() - 30 * 86400000).toISOString()) : q.eq('status', stage)) : q.or(`and(status.eq.draft,created_by.eq.${userId}),status.in.(requested,ordered),and(status.eq.received,received_at.gte.${since})`);
         const { data, error } = await q.order('created_at').order('id').range(from, from + 99);
         if (error) throw error;
         rows.push(...((data ?? []) as HouseRequest[]));

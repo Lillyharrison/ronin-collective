@@ -10,7 +10,7 @@ vi.mock('@/components/ContentTranslation', () => ({ useContentTranslation: () =>
 vi.mock('@/components/orders/requests/RequesterOrders', () => ({ RequesterOrders: ({ onMore, moreCount }: any) => <div><p>TILES</p>{onMore && <button onClick={onMore}>Más {moreCount > 0 ? moreCount : ''}</button>}</div> }));
 vi.mock('@/components/orders/requests/RequestsQueue', () => ({ RequestsQueue: () => <p>QUEUE</p> }));
 vi.mock('@/components/orders/library/OrderLibraryTab', () => ({ OrderLibraryTab: () => null }));
-vi.mock('@/components/orders/PropertyShoppingLists', () => ({ PropertyShoppingLists: () => null }));
+vi.mock('@/components/orders/requests/ManagementPipeline', () => ({ OrderedTab: () => <p>ORDERED</p>, ArrivedTab: () => <p>ARRIVED</p> }));
 vi.mock('@/components/orders/houseFilter', () => ({ filterOrdersByHouse: (o: any) => o, orderCounts: () => ({ pending: 0, delivered: 0 }), useArrivalHouseFilter: () => [null, () => {}], HouseFilterChip: () => null }));
 vi.mock('@/integrations/supabase/client', () => {
   const chain: any = new Proxy(function () {}, { get: (_t, k) => k === 'then' ? (r: any) => r({ data: [], error: null, count: m.count }) : () => chain, apply: () => chain });
@@ -31,5 +31,6 @@ describe('Orders home by Change permission', () => {
     expect(screen.getByText('TILES')).toBeTruthy();
   });
   it('badge hidden when zero', async () => { m.change = true; m.count = 0; mount(); await waitFor(() => expect(screen.getByText(/Más/).textContent?.trim()).toBe('Más')); });
+  it('three pipeline tabs, Ordered and Arrived switch', () => { m.change = true; mount('/orders?more=1'); fireEvent.click(screen.getByRole('tab', { name: /Pedido \(/ })); expect(screen.getByText('ORDERED')).toBeTruthy(); fireEvent.click(screen.getByRole('tab', { name: 'Llegado' })); expect(screen.getByText('ARRIVED')).toBeTruthy(); });
   it('request notification link opens the queue for Change', () => { m.change = true; mount('/orders?more=1&view=requests&batch=b'); expect(screen.getByText('QUEUE')).toBeTruthy(); });
 });

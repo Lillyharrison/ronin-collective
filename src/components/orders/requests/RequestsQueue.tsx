@@ -18,14 +18,17 @@ import { useHouseRequests } from './useHouseRequests';
 import { useQuery } from '@tanstack/react-query';
 import { AddToLibrarySheet } from './AddToLibrarySheet';
 import { nameKey } from './addToLibrary';
-export function RequestsQueue({ onCreated, onRequest }: {onCreated:(id:string)=>void;onRequest:()=>void}) {
-  const {canAdd,canEdit}=usePermissions();
+import { AmazonCartView } from '@/components/orders/AmazonCartButton';
+export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
+  const {canEdit}=usePermissions();
   const {language}=useLanguage(); const es=language==='es';const {properties}=useScopedProperties();
   const data=useHouseRequests(null,true);const [selected,setSelected]=useState<string[]>([]);
   const [confirm,setConfirm]=useState(false);const [delivery,setDelivery]=useState('');const [busy,setBusy]=useState(false);
   const [photo,setPhoto]=useState<string|null>(null);const [cancel,setCancel]=useState<HouseRequest|null>(null);
   const [addLib,setAddLib]=useState<HouseRequest|null>(null);
   const repeats=useQuery({queryKey:['request-repeat-counts'],enabled:canEdit('orders'),queryFn:async()=>{const{data,error}=await supabase.rpc('request_repeat_counts' as never);if(error)throw error;return new Map(((data as {name_key:string;times:number}[]|null)??[]).map(r=>[r.name_key,r.times]));}});
+  const amazonIds=[...new Set(data.rows.filter(r=>selected.includes(r.id)&&r.library_item_id).map(r=>r.library_item_id as string))];
+  const amazonLib=useQuery({queryKey:['request-amazon-lib',amazonIds],enabled:confirm&&amazonIds.length>0,queryFn:async()=>{const{data,error}=await supabase.from('order_library_items').select('id,asin,website_url,default_quantity').in('id',amazonIds).limit(amazonIds.length);if(error)throw error;return new Map((data??[]).map(r=>[r.id,r]));}});
   const location=useLocation(); const batch=new URLSearchParams(location.search).get('batch'); const [highlight,setHighlight]=useState<string|null>(null);
   const content=useContentTranslation(data.rows.flatMap(r=>[r.name === "Photo request" ? "" : r.name,r.notes??""]));
   const text=(s:string|null|undefined)=>content.text(photoRequestName(s??"",es));
@@ -34,12 +37,11 @@ export function RequestsQueue({ onCreated, onRequest }: {onCreated:(id:string)=>
   const groups=[...new Set(rows.map(r=>r.property_id))];
   const create=async()=>{if(busy)return;setBusy(true);try{
     const args=createOrderArgs(validSelected,rows,delivery);const{data:id,error}=await supabase.rpc('create_order_from_requests',args);
-    if(error||!id)throw error;await data.refresh();setConfirm(false);setSelected([]);onCreated(id);
-  }catch{toast.error(es?'No se pudo crear el pedido. Vuelve a intentarlo.':'Could not create the order. Please try again.');}finally{setBusy(false);}};
+    if(error||!id)throw error;await data.refresh();setConfirm(false);setSelected([]);setDelivery('');toast.success(es?'Marcado como pedido':'Marked as ordered');onCreated?.();
+  }catch{toast.error(es?'No se pudo marcar como pedido. Vuelve a intentarlo.':'Could not mark as ordered. Please try again.');}finally{setBusy(false);}};
   const remove=async()=>{if(!cancel||busy)return;setBusy(true);try{const{data:row,error}=await supabase.from('shopping_list_items').update({status:'cancelled'}).eq('id',cancel.id).eq('status','requested').select('id').single();if(error||!row)throw error;await data.refresh();setCancel(null);}catch{toast.error(es?'No se pudo quitar.':'Could not remove.');}finally{setBusy(false);}};
   if (!canEdit("orders")) return null;
   return <div className="px-4 py-4 pb-32 max-w-3xl mx-auto min-w-0 text-base">
-    <div className="flex items-center justify-between gap-3 mb-5"><h2 className="font-display text-2xl">{es?'Solicitudes':'Requests'} ({data.counts.requested})</h2>{canAdd("orders")&&<Button variant="outline" className="min-h-11 h-auto whitespace-normal" onClick={onRequest}>{es?'Pedir algo':'Request something'}</Button>}</div>
     <TranslationNotice value={content}/>
     {data.isLoading&&<p>{es?'Cargando…':'Loading…'}</p>}{data.isError&&<><p role="alert">{es?'No se pudieron cargar las solicitudes.':'Could not load requests.'}</p><Button onClick={()=>{void data.refetch();}}>{es?'Reintentar':'Retry'}</Button></>}
     {!data.isLoading&&!data.isError&&!rows.length&&<p className="text-muted-foreground">{es?'No hay solicitudes pendientes.':'No requests waiting.'}</p>}
@@ -53,9 +55,13 @@ export function RequestsQueue({ onCreated, onRequest }: {onCreated:(id:string)=>
         <div className="flex flex-wrap items-center gap-2 mt-1">{r.library_item_id?<span className="rounded-full px-3 py-1 text-sm bg-green-600/15 text-green-700 dark:text-green-400">{es?'En la biblioteca':'In library'}</span>:<><Button variant="outline" className="min-h-11 h-auto whitespace-normal" onClick={()=>setAddLib(r)}>{es?'Añadir a la biblioteca':'Add to library'}</Button>{(repeats.data?.get(nameKey(r.name))??0)>=2&&<span className="rounded-full px-3 py-1 text-sm bg-muted text-muted-foreground">{es?`Pedido ${repeats.data?.get(nameKey(r.name))} veces`:`Asked ${repeats.data?.get(nameKey(r.name))} times`}</span>}</>}
         <Button variant="ghost" className="min-h-11 text-destructive" onClick={()=>setCancel(r)}>{es?'Quitar':'Remove'}</Button></div>
       </article>)}</div></div>)}</div></section>;})}
-    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20"><Button className="min-h-16 w-full text-base" onClick={()=>setConfirm(true)}>{es?'Crear pedido':'Create order'} ({validSelected.length})</Button></div>}
-    <Dialog open={confirm} onOpenChange={o=>{if(!busy)setConfirm(o);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'Crear pedido':'Create order'} ({validSelected.length})</DialogTitle></DialogHeader>
-      <p>{properties.find(p=>p.id===rows.find(r=>validSelected.includes(r.id))?.property_id)?.name}</p><label className="space-y-2">{es?'Fecha estimada de entrega (opcional)':'Expected delivery date (optional)'}<Input type="date" className="h-12 text-base" value={delivery} onChange={e=>setDelivery(e.target.value)}/></label><Button className="mt-auto min-h-14" disabled={busy||!validSelected.length} onClick={create}>{es?'Crear pedido':'Create order'}</Button>
+    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20"><Button className="min-h-16 w-full text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
+    <Dialog open={confirm} onOpenChange={o=>{if(!busy)setConfirm(o);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</DialogTitle></DialogHeader>
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-3"><p className="text-muted-foreground">{properties.find(p=>p.id===rows.find(r=>validSelected.includes(r.id))?.property_id)?.name}</p>
+      <ul className="space-y-1">{rows.filter(r=>validSelected.includes(r.id)).map(r=><li key={r.id} className="flex justify-between gap-3 min-w-0"><span className="break-words min-w-0">{text(r.name)}</span><span className="shrink-0">× {r.quantity||'1'}</span></li>)}</ul>
+      <label className="block space-y-2">{es?'Entrega prevista (opcional)':'Expected delivery (optional)'}<Input type="date" className="h-12 text-base" value={delivery} onChange={e=>setDelivery(e.target.value)}/></label>
+      <AmazonCartView lines={rows.filter(r=>validSelected.includes(r.id))} lib={amazonLib.data ?? new Map()} house={null}/></div>
+      <Button className="min-h-14" disabled={busy||!validSelected.length} onClick={create}>{es?'Marcar como pedido':'Mark as ordered'}</Button>
     </DialogContent></Dialog>
     <Dialog open={!!photo} onOpenChange={o=>{if(!o)setPhoto(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'Foto':'Photo'}</DialogTitle></DialogHeader>{photo&&<img src={photo} alt={es?'Foto de la solicitud':'Request photo'} className="object-contain min-h-0 max-h-[70dvh]"/>}</DialogContent></Dialog>
     <Dialog open={!!cancel} onOpenChange={o=>{if(!o&&!busy)setCancel(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'¿Quitar la solicitud?':'Remove request?'}</DialogTitle></DialogHeader><p>{text(cancel?.name)}</p><Button variant="destructive" className="mt-auto min-h-14" disabled={busy} onClick={remove}>{es?'Quitar':'Remove'}</Button></DialogContent></Dialog>
