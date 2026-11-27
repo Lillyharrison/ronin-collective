@@ -71,6 +71,13 @@
       "when": 1794590374103,
       "tag": "0009_restrict_selected_booking_and_gantt_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795814409465,
+      "tag": "0010_migration",
+      "breakpoints": true
     }
   ]
 }
