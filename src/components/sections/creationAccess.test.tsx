@@ -11,6 +11,7 @@ vi.mock("@/integrations/supabase/client", () => {
   const q: any = new Proxy(function () {}, { get: (_t, k) => k === "then" ? (resolve: any) => Promise.resolve({ data: [], error: null, count: 0 }).then(resolve) : () => q, apply: () => q });
   return { supabase: { from: () => q, channel: () => q, removeChannel: vi.fn() } };
 });
+vi.mock("@/hooks/useRepairsReportBaseline", () => ({ useRepairsReportBaseline: () => ({ data: null, refetch: vi.fn() }) }));
 import { MaintenanceSection } from "./MaintenanceSection";
 import { TasksSection } from "./TasksSection";
 import { FamilyTasksView } from "@/components/tasks/FamilyTasksView";

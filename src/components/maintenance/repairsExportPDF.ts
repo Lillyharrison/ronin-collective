@@ -1,3 +1,4 @@
+import { repairChangeKind as changeKind, reportBaselineLine, progressReportText } from "./repairsReport";
 import { plainDateToLocal } from "@/lib/calendarTime";
 // PDF export for the Repairs (Maintenance Issues) section.
 //
@@ -126,7 +127,7 @@ const PRIORITY_PILL: Record<string, { bg: [number, number, number]; text: [numbe
 };
 
 function firstName(name?: string | null): string {
-  if (!name) return "—";
+  if (!name) return "-";
   return name.split(" ")[0];
 }
 
@@ -137,9 +138,10 @@ function ageDays(iso: string): number {
 export interface RepairsExportContext {
   issues: MaintenanceIssue[];          // already filtered + sorted (the list the user sees)
   viewMode: "tile" | "list";           // "tile" = cards w/ photos, "list" = compact table
+  language?: "en" | "es";
   includeNotes?: boolean;              // when true, render notes/description in the PDF
   /** ISO timestamp of the previous *family* report. When provided, items
-   *  whose created_at/updated_at are newer get a NEW/UPDATED pill. */
+   *  whose created_at/progress_note_at are newer get a NEW/UPDATED pill. */
   sinceTimestamp?: string | null;
   filters: {
     propertyName?: string | null;
@@ -154,20 +156,6 @@ const CHANGE_PILL = {
   new:     { bg: [254, 243, 199] as [number, number, number], text: [146, 64, 14] as [number, number, number], label: "NEW" },
   updated: { bg: [255, 247, 219] as [number, number, number], text: [161, 98, 7]  as [number, number, number], label: "UPDATED" },
 };
-
-function changeKind(issue: MaintenanceIssue, sinceIso: string | null | undefined): "new" | "updated" | null {
-  if (!sinceIso) return null;
-  try {
-    const since = parseISO(sinceIso).getTime();
-    const created = parseISO(issue.created_at).getTime();
-    if (created > since) return "new";
-    const updated = issue.updated_at ? parseISO(issue.updated_at).getTime() : 0;
-    if (updated > since) return "updated";
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Image helpers — fetch + downscale photos so the PDF stays small and the
@@ -250,24 +238,10 @@ function drawHeader(doc: jsPDF, ctx: RepairsExportContext, pageWidth: number, ma
   const stampW = doc.getTextWidth(stamp);
   doc.text(stamp, pageWidth - marginL - stampW, 19.5);
 
-  // "What's new since" baseline note — only when sinceTimestamp is provided
-  // AND at least one issue actually qualifies as new/updated.
-  let baselineLineY = 22;
-  if (ctx.sinceTimestamp) {
-    const changedCount = ctx.issues.filter(i => changeKind(i, ctx.sinceTimestamp) !== null).length;
-    if (changedCount > 0) {
-      doc.setFont(PDF_FONT, "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(146, 64, 14);
-      const sinceDate = format(parseISO(ctx.sinceTimestamp), "dd MMM yyyy");
-      doc.text(
-        `Highlighting ${changedCount} change${changedCount === 1 ? "" : "s"} since last family report (${sinceDate})`,
-        marginL,
-        23.5,
-      );
-      baselineLineY = 26;
-    }
-  }
+  const baselineLineY = 26;
+  doc.setFontSize(8);
+  doc.setTextColor(...CHANGE_PILL.updated.text);
+  doc.text(reportBaselineLine(ctx.issues, ctx.sinceTimestamp, ctx.language), marginL, 23.5);
 
   doc.setDrawColor(220, 220, 220);
   doc.setLineWidth(0.2);
@@ -298,7 +272,7 @@ function buildListDoc(ctx: RepairsExportContext, scale: number, fonts: PdfFontDa
   const marginR = 10;
   const startY = drawHeader(doc, ctx, pageWidth, marginL);
 
-  const head = [["Title", "Status", "Priority", "Category", "Property", "Location", "Reported", "Scheduled", "Assigned"]];
+  const head = [["Title", "Status", "Priority", "Category", "Property", "Location", "Reported", ctx.language === "es" ? "Reportado por" : "Reported by", "Scheduled", "Assigned"]];
   // Row builder — when includeNotes is set, follow each issue row with a
   // full-width sub-row containing the issue's description (if any).
   type Row = (string | { content: string; colSpan: number; styles: Record<string, unknown> })[];
@@ -320,6 +294,7 @@ function buildListDoc(ctx: RepairsExportContext, scale: number, fonts: PdfFontDa
       i.property_name ?? "—",
       i.location_detail ?? "—",
       format(parseISO(i.created_at), "dd MMM yyyy"),
+      firstName(i.reporter_name),
       i.status === "resolved" && i.resolved_at
         ? `Resolved ${format(parseISO(i.resolved_at), "dd MMM yyyy")}`
         : i.scheduled_date
@@ -328,11 +303,20 @@ function buildListDoc(ctx: RepairsExportContext, scale: number, fonts: PdfFontDa
       firstName(i.assignee_name),
     ]);
     issueIndexByRow.push(srcIdx);
+    if (i.progress_note?.trim()) {
+      const palette = kind ? CHANGE_PILL[kind] : null;
+      body.push([{ content: progressReportText(i, ctx.language), colSpan: 10, styles: {
+        fontStyle: "normal", fontSize: 8 * scale,
+        textColor: palette?.text ?? [75, 75, 75], fillColor: palette?.bg ?? [250, 250, 248],
+        cellPadding: { top: 2 * scale, bottom: 2 * scale, left: 4 * scale, right: 4 * scale },
+      } }]);
+      issueIndexByRow.push(-1);
+    }
     if (ctx.includeNotes && i.description && i.description.trim()) {
       body.push([
         {
           content: `Notes: ${i.description.trim()}`,
-          colSpan: 9,
+          colSpan: 10,
           styles: {
             fontStyle: "normal",
             fontSize: 7.5 * scale,
@@ -346,8 +330,8 @@ function buildListDoc(ctx: RepairsExportContext, scale: number, fonts: PdfFontDa
     }
   });
 
-  // 9 cols on landscape A4 (usable 277mm).
-  const colWidths = [58, 28, 22, 28, 32, 33, 26, 26, 24]; // sum = 277
+  // 10 cols on landscape A4 (usable 277mm).
+  const colWidths = [48, 28, 18, 25, 28, 30, 24, 25, 27, 24]; // sum = 277
 
   const baseFont = 8;
   const baseHeadFont = 8;
@@ -390,7 +374,7 @@ function buildListDoc(ctx: RepairsExportContext, scale: number, fonts: PdfFontDa
       if (data.column.index === 0) {
         data.cell.styles.fontStyle = "bold";
         const kind = changeKind(issue, ctx.sinceTimestamp);
-        if (kind) {
+        if (kind === "new") {
           const palette = CHANGE_PILL[kind];
           data.cell.styles.textColor = palette.text;
           data.cell.styles.fillColor = palette.bg;
@@ -416,7 +400,7 @@ function buildListDoc(ctx: RepairsExportContext, scale: number, fonts: PdfFontDa
       }
 
       // Scheduled column — highlight when set (column 7)
-      if (data.column.index === 7 && issue.scheduled_date && issue.status !== "resolved") {
+      if (data.column.index === 8 && issue.scheduled_date && issue.status !== "resolved") {
         data.cell.styles.textColor = [30, 64, 175];
         data.cell.styles.fontStyle = "bold";
       }
@@ -530,7 +514,7 @@ function buildTileDoc(
   ctx.issues.forEach((i) => {
     const key = (i.status === "in_progress" ? "scheduled" : i.status) as IssueStatus;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(i);
+    groups.get(key)?.push(i);
   });
 
   const drawSectionHeader = (status: IssueStatus, count: number) => {
@@ -573,6 +557,10 @@ function buildTileDoc(
       // Description wrap width — leave a safety gutter before the meta column
       // so wrapped lines never bleed into Category/Property/etc.
       const descWrapW = titleW - 2;
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(descSize);
+      const updateLines: string[] = issue.progress_note?.trim() ? doc.splitTextToSize(progressReportText(issue, ctx.language), descWrapW) : [];
+      const updateHeight = updateLines.length ? updateLines.length * descLineH + 3 : 0;
       let descLines: string[] = [];
       if (issue.description) {
         // IMPORTANT: set the exact font + size we'll render with BEFORE we
@@ -590,8 +578,8 @@ function buildTileDoc(
       }
       const pillsRowH = kind ? 7 : 2;
       const headerStack = titleSize * 0.42 * 2 + 1.5 + pillsRowH;
-      const neededInner = headerStack + descLines.length * descLineH;
-      const dynamicCardH = Math.max(cardH, neededInner + cardPad * 2);
+      const neededInner = headerStack + updateHeight + descLines.length * descLineH;
+      const dynamicCardH = Math.max(cardH, neededInner + cardPad * 2, metaSize * 0.45 * 9 + cardPad * 2);
 
       // Page break
       if (y + dynamicCardH > pageHeight - marginB) {
@@ -638,22 +626,22 @@ function buildTileDoc(
         ty += 2;
       }
 
-      if (descLines.length > 0) {
-        // If the issue changed since the baseline, highlight the actual
-        // notes/description so the reader sees *what* changed at a glance.
-        if (kind) {
-          const cp = CHANGE_PILL[kind];
-          const bgH = descLines.length * descLineH + 1.6;
-          doc.setFillColor(...cp.bg);
-          doc.rect(titleX - 1, ty - descSize * 0.32, descWrapW + 2, bgH, "F");
-          doc.setFont(PDF_FONT, "normal");
-          doc.setFontSize(descSize);
-          doc.setTextColor(...cp.text);
-        } else {
-          doc.setFont(PDF_FONT, "normal");
-          doc.setFontSize(descSize);
-          doc.setTextColor(95, 95, 95);
+      if (updateLines.length) {
+        const palette = kind ? CHANGE_PILL[kind] : null;
+        if (palette) {
+          doc.setFillColor(...palette.bg);
+          doc.rect(titleX - 1, ty - descSize * 0.32, descWrapW + 2, updateHeight, "F");
         }
+        doc.setFont(PDF_FONT, "normal");
+        doc.setFontSize(descSize);
+        doc.setTextColor(...(palette?.text ?? [75, 75, 75]) as [number, number, number]);
+        doc.text(updateLines, titleX, ty);
+        ty += updateHeight;
+      }
+      if (descLines.length > 0) {
+        doc.setFont(PDF_FONT, "normal");
+        doc.setFontSize(descSize);
+        doc.setTextColor(95, 95, 95);
         doc.text(descLines, titleX, ty);
       }
 
@@ -663,6 +651,7 @@ function buildTileDoc(
         ["Property", issue.property_name ?? "—"],
       ];
       if (issue.location_detail) metaPairs.push(["Location", issue.location_detail]);
+      metaPairs.push([ctx.language === "es" ? "Reportado por" : "Reported by", firstName(issue.reporter_name)]);
       metaPairs.push(["Reported", format(parseISO(issue.created_at), "dd MMM yyyy")]);
       if (issue.assignee_name) metaPairs.push(["Assigned", firstName(issue.assignee_name)]);
       if (issue.status === "resolved" && issue.resolved_at) {
@@ -678,8 +667,8 @@ function buildTileDoc(
       const maxMetaLines = Math.floor((dynamicCardH - cardPad * 2) / metaLineH);
       const visiblePairs = metaPairs.slice(0, maxMetaLines);
       const labelX = metaColX;
-      const valueX = metaColX + 16;
-      const valueW = metaW - 16;
+      const valueX = metaColX + 23;
+      const valueW = metaW - 23;
       let my = y + cardPad + metaSize * 0.35 + 1;
       doc.setFontSize(metaSize);
       visiblePairs.forEach(([label, value]) => {
@@ -762,10 +751,10 @@ function autoFitDoc(builder: (scale: number) => jsPDF): jsPDF {
 // Public entry point
 // ──────────────────────────────────────────────────────────────────────────────
 
-export async function exportRepairsPDF(ctx: RepairsExportContext): Promise<void> {
+export async function exportRepairsPDF(ctx: RepairsExportContext): Promise<boolean> {
   if (ctx.issues.length === 0) {
-    toast.error("Nothing to export — no issues match the current filters");
-    return;
+    toast.error(ctx.language === "es" ? "No hay reparaciones para exportar" : "Nothing to export, no issues match the current filters");
+    return false;
   }
 
   const toastId = toast.loading(
@@ -785,9 +774,11 @@ export async function exportRepairsPDF(ctx: RepairsExportContext): Promise<void>
     const pageHeight = doc.internal.pageSize.getHeight();
     drawFooter(doc, pageWidth, pageHeight);
     doc.save(`Repairs Report (${format(new Date(), "dd MMM yyyy")}).pdf`);
-    toast.success("PDF downloaded", { id: toastId });
+    toast.success(ctx.language === "es" ? "PDF descargado" : "PDF downloaded", { id: toastId });
+    return true;
   } catch (err) {
     console.error("Repairs PDF export failed", err);
-    toast.error("Failed to generate PDF", { id: toastId });
+    toast.error(ctx.language === "es" ? "No se pudo generar el PDF" : "Failed to generate PDF", { id: toastId });
+    return false;
   }
 }

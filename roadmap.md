@@ -149,3 +149,7 @@
 - [x] Named quick wins and own-account language persistence.
 - [x] Screen-only translation, user-scoped successful cache, original toggle and validation.
 - [x] Focused tests, deployment/401, fixture phone/desktop checks and credit report; live signed-in and real phone quality/latency unavailable.
+
+# Repairs report upgrade
+- [x] Progress field, reporter attribution and progress-only PDF highlighting.
+- [x] Shared database baseline and selectable report entries; focused tests and sample PDF/phone dialog checks. Live saves not exercised because the requesting account has no preview sign-in.

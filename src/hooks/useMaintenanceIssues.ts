@@ -13,6 +13,10 @@ export interface MaintenanceIssue extends AcknowledgementFields {
   id: string;
   title: string;
   description: string | null;
+  progress_note?: string | null;
+  progress_note_at?: string | null;
+  progress_note_by?: string | null;
+  progress_note_by_name?: string;
   category: string;
   priority: IssuePriority;
   status: IssueStatus;
@@ -87,7 +91,7 @@ export function useMaintenanceIssues(filterPropertyIds?: string[], filters?: Mai
     }
 
     // Named columns only; include description so edit dialogs never overwrite existing notes with blank local state.
-    const ISSUE_COLS = "id, title, description, category, priority, status, property_id, location_detail, reported_by, assigned_to, photo_url, photo_urls, close_out_photo_url, scheduled_date, resolved_at, source, related_issue_id, is_draft, is_archived, created_at, updated_at, ack_required, acknowledged_at, acknowledged_by, acknowledged_note";
+    const ISSUE_COLS = "id, title, description, progress_note, progress_note_at, progress_note_by, category, priority, status, property_id, location_detail, reported_by, assigned_to, photo_url, photo_urls, close_out_photo_url, scheduled_date, resolved_at, source, related_issue_id, is_draft, is_archived, created_at, updated_at, ack_required, acknowledged_at, acknowledged_by, acknowledged_note";
 
     // Build query with server-side property + filter params
     let query = supabase
@@ -124,6 +128,7 @@ export function useMaintenanceIssues(filterPropertyIds?: string[], filters?: Mai
     const profileIds  = [...new Set([
       ...data.map(i => i.reported_by),
       ...data.map(i => i.assigned_to).filter(Boolean),
+      ...data.map(i => i.progress_note_by).filter(Boolean),
     ])] as string[];
     const relatedIds  = [...new Set(data.map(i => i.related_issue_id).filter(Boolean))] as string[];
 
@@ -146,6 +151,7 @@ export function useMaintenanceIssues(filterPropertyIds?: string[], filters?: Mai
     const enriched: MaintenanceIssue[] = (data as unknown as MaintenanceIssue[]).map(issue => ({
       ...issue,
       property_name:        issue.property_id      ? propMap[issue.property_id]        : undefined,
+      progress_note_by_name: issue.progress_note_by ? profileMap[issue.progress_note_by]?.name : undefined,
       reporter_name:        profileMap[issue.reported_by]?.name,
       assignee_name:        issue.assigned_to      ? profileMap[issue.assigned_to]?.name   : undefined,
       assignee_avatar:      issue.assigned_to      ? profileMap[issue.assigned_to]?.avatar ?? undefined : undefined,
@@ -196,6 +202,7 @@ export function useMaintenanceIssues(filterPropertyIds?: string[], filters?: Mai
     const allowedPatch: Partial<MaintenanceIssue> = {
       title: patch.title,
       description: patch.description,
+      progress_note: patch.progress_note,
       category: patch.category,
       priority: patch.priority,
       status: patch.status,

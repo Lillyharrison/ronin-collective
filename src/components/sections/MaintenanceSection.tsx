@@ -1,3 +1,7 @@
+import { Button } from "@/components/ui/button";
+import { useRepairsReportBaseline } from "@/hooks/useRepairsReportBaseline";
+import { includedRepairs } from "@/components/maintenance/repairsReport";
+import { es } from "date-fns/locale";
 import { EntryAcknowledgement } from "@/components/EntryAcknowledgement";
 import { dateInputToPlainDate, localDateKey } from "@/lib/calendarTime";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
@@ -93,9 +97,18 @@ export function MaintenanceSection() {
   // filterProp stays client-side (property picker in the UI — no DB round-trip needed)
   const [viewMode,    setViewMode]    = useLocalStorage<ViewMode>("maintenance_view_mode", "board");
   const [includeNotes, setIncludeNotes] = useLocalStorage<boolean>("maintenance_pdf_include_notes", false);
-  // Last "family report" baseline — used to highlight NEW/UPDATED items in the PDF.
-  const [lastFamilyReportAt, setLastFamilyReportAt] =
-    useLocalStorage<string | null>("repairs.lastFamilyReportAt", null);
+  const baseline = useRepairsReportBaseline(userId);
+  const lastFamilyReportAt = baseline.data?.baseline_at ?? null;
+  const [selectedExportIds, setSelectedExportIds] = useState<Set<string>>(new Set());
+  const [exportBusy, setExportBusy] = useState(false);
+  const exportLock = useRef(false);
+  const [baselineBusy, setBaselineBusy] = useState(false);
+  const saveReportBaseline = async (at?: string) => {
+    setBaselineBusy(true);
+    try { await baseline.setBaseline(at); return true; }
+    catch { toast.error(language === "es" ? "No se pudo guardar la fecha del informe" : "Could not save report baseline"); return false; }
+    finally { setBaselineBusy(false); }
+  };
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exportMarkAsFamily, setExportMarkAsFamily] = useState(true);
   const [backdateValue, setBackdateValue] = useState("");
@@ -448,6 +461,136 @@ export function MaintenanceSection() {
 
   const isL = language === "es";
 
+  const openReport = () => {
+    setSelectedExportIds(new Set(displayIssues.map(issue => issue.id)));
+    setBackdateValue("");
+    void baseline.refetch();
+    setExportMarkAsFamily(!lastFamilyReportAt || (Date.now() - new Date(lastFamilyReportAt).getTime()) / 86400000 >= 5);
+    setExportDialogOpen(true);
+  };
+  const reportDialog = (
+      <Dialog open={exportDialogOpen} onOpenChange={open => { if (!exportBusy && !baselineBusy) setExportDialogOpen(open); }}>
+        <DialogContent className="sm:max-w-md h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col min-w-0">
+          <DialogHeader className="shrink-0 pr-6">
+            <DialogTitle>{isL ? "Descargar informe de reparaciones" : "Download repairs report"}</DialogTitle>
+            <DialogDescription className="break-words">
+              {baseline.isError ? (isL ? "No se pudo cargar la fecha del informe" : "Could not load report baseline") : lastFamilyReportAt ?
+                `${isL ? "Último informe familiar" : "Last family report"}: ${format(parseISO(lastFamilyReportAt), "dd MMM yyyy, HH:mm", { locale: isL ? es : undefined })}, ${isL ? "establecido por" : "set by"} ${baseline.data?.set_by_name ?? (isL ? "Desconocido" : "Unknown")}` :
+                (isL ? "Aún no se ha establecido una fecha para el informe familiar" : "No family report baseline set yet")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-4">
+            {canManage && <>
+              <label className="flex items-start gap-3 min-h-11 p-3 cursor-pointer">
+                <Checkbox checked={exportMarkAsFamily} onCheckedChange={v => setExportMarkAsFamily(v === true)} disabled={exportBusy} />
+                <span className="text-sm leading-snug min-w-0">{isL ? "Este es el informe familiar semanal" : "This is the weekly family report"}</span>
+              </label>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">{isL ? "Fecha de referencia anterior (opcional)" : "Backdate baseline (optional)"}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input type="date" value={backdateValue} max={localDateKey(new Date())} onChange={e => setBackdateValue(e.target.value)}
+                    aria-label={isL ? "Fecha del informe anterior" : "Previous report date"}
+                    className="flex-1 min-w-0 min-h-11 px-2 rounded-md border border-border bg-background text-sm" />
+                  <Button variant="outline" disabled={!backdateValue || baselineBusy || exportBusy}
+                    onClick={() => { if (backdateValue) void saveReportBaseline(new Date(`${backdateValue}T00:00:00`).toISOString()); }}>
+                    {isL ? "Aplicar" : "Apply"}
+                  </Button>
+                </div>
+              </div>
+            </>}
+            <section className="min-w-0 space-y-2">
+              <h3 className="text-sm font-semibold">{isL ? `Elegir entradas (${includedRepairs(displayIssues, selectedExportIds).length} de ${displayIssues.length} incluidas)` : `Choose entries (${includedRepairs(displayIssues, selectedExportIds).length} of ${displayIssues.length} included)`}</h3>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" disabled={exportBusy} onClick={() => setSelectedExportIds(new Set(displayIssues.map(issue => issue.id)))}>{isL ? "Seleccionar todas" : "Select all"}</Button>
+                <Button variant="outline" disabled={exportBusy} onClick={() => setSelectedExportIds(new Set())}>{isL ? "No seleccionar ninguna" : "Select none"}</Button>
+              </div>
+              {[
+                ["reported", "Reported", "Reportado"], ["under_investigation", "Under Investigation", "En investigación"],
+                ["approved", "On hold", "En espera"], ["scheduled", "Scheduled/In Progress", "Programado/En progreso"],
+                ["resolved", "Resolved", "Resuelto"], ["archived", "Archived", "Archivado"],
+              ].map(([status, en, spanish]) => {
+                const entries = displayIssues.filter(issue => issue.status === status || (status === "scheduled" && issue.status === "in_progress"));
+                if (!entries.length) return null;
+                return <div key={status} className="min-w-0">
+                  <h4 className="text-sm font-medium text-muted-foreground pt-2">{isL ? spanish : en}</h4>
+                  {entries.map(issue => <label key={issue.id} className="flex items-center gap-3 min-h-11 py-2 cursor-pointer min-w-0">
+                    <Checkbox checked={selectedExportIds.has(issue.id)} disabled={exportBusy} onCheckedChange={checked => setSelectedExportIds(previous => {
+                      const next = new Set(previous); if (checked === true) next.add(issue.id); else next.delete(issue.id); return next;
+                    })} />
+                    <span className="min-w-0 text-sm whitespace-normal break-words [overflow-wrap:anywhere]">
+                      {issue.title}<span className="block text-xs text-muted-foreground">{issue.property_name ?? (isL ? "Casa desconocida" : "Unknown house")}</span>
+                    </span>
+                  </label>)}
+                </div>;
+              })}
+            </section>
+          </div>
+          <DialogFooter className="shrink-0 gap-2">
+            <Button variant="outline" disabled={exportBusy || baselineBusy} onClick={() => setExportDialogOpen(false)}>{isL ? "Cancelar" : "Cancel"}</Button>
+            <Button disabled={includedRepairs(displayIssues, selectedExportIds).length === 0 || exportBusy || baselineBusy || baseline.isPending || baseline.isError}
+              onClick={async () => {
+                if (exportLock.current) return;
+                exportLock.current = true; setExportBusy(true);
+                try {
+                const sortedForExport =
+                  viewMode === "table"
+                    ? sortForTable(includedRepairs(displayIssues, selectedExportIds))
+                    : viewMode === "board"
+                      ? includedRepairs(displayIssues, selectedExportIds).sort(
+                          (a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9),
+                        )
+                      : includedRepairs(displayIssues, selectedExportIds);
+
+                let issuesForExport = sortedForExport;
+                if (includeNotes && sortedForExport.length > 0) {
+                  const ids = sortedForExport.map(i => i.id);
+                  const { data: descs } = await supabase
+                    .from("maintenance_issues")
+                    .select("id, description")
+                    .in("id", ids).limit(ids.length);
+                  const descMap = new Map((descs ?? []).map(d => [d.id, d.description]));
+                  issuesForExport = sortedForExport.map(i => ({
+                    ...i,
+                    description: descMap.get(i.id) ?? i.description ?? null,
+                  }));
+                }
+
+                const generated = await exportRepairsPDF({
+                  language,
+                  issues: issuesForExport,
+                  viewMode: viewMode === "table" ? "list" : "tile",
+                  includeNotes,
+                  sinceTimestamp: lastFamilyReportAt,
+                  filters: {
+                    propertyName: filterProp
+                      ? properties.find(p => p.id === filterProp)?.name ?? null
+                      : null,
+                    category: filterCat || null,
+                    priority: filterPri || null,
+                    search: search || null,
+                  },
+                });
+
+                if (!generated) return;
+                if (canManage && exportMarkAsFamily) {
+                  const saved = await saveReportBaseline();
+                  if (!saved) return;
+                  setExportMarkAsFamily(false);
+                }
+                setExportDialogOpen(false);
+                } catch { toast.error(isL ? "No se pudo descargar el informe" : "Could not download report"); }
+                finally { exportLock.current = false; setExportBusy(false); }
+              }}
+              >
+              {exportBusy ? (isL ? "Preparando PDF…" : "Preparing PDF…") : (isL ? "Descargar PDF" : "Download PDF")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+  );
+  const readOnlyDownload = activeTab === "repairs" && <Button variant="outline" size="icon" disabled={!displayIssues.length} onClick={openReport}
+    aria-label={isL ? "Descargar informe de reparaciones" : "Download repairs report"}><Download /></Button>;
+
   // ─── Family read-only ─────────────────────────────────────────────────────────
   if (isFamily && !canManage) {
     const openIssues = displayIssues.filter(i => i.status !== "resolved" && i.status !== "archived");
@@ -460,6 +603,7 @@ export function MaintenanceSection() {
               {openIssues.length} {openIssues.length !== 1 ? t("openIssuesPlural") : t("openIssues")}
             </p>
           </div>
+          {readOnlyDownload}
           {canReport && <button onClick={() => { setModalOpen(true); setEditIssue(null); }}
             className="flex items-center gap-2 bg-gold/90 hover:bg-gold text-charcoal text-xs font-semibold px-3 py-2 rounded-lg transition-colors">
             <Plus size={14} /> {t("reportButton")}
@@ -493,6 +637,7 @@ export function MaintenanceSection() {
           </div>
         )}
 
+        {reportDialog}
         <IssueModal open={modalOpen && (editIssue ? canManage : canReport)} onClose={() => { setModalOpen(false); setEditIssue(null); }} onSave={editIssue ? handleEdit : handleCreate}
           initial={editIssue ?? undefined}
           categories={categories} onCategoryAdded={fetchIssues}
@@ -519,6 +664,7 @@ export function MaintenanceSection() {
               {openCount} {openCount !== 1 ? t("openIssuesPlural") : t("openIssues")}
             </p>
           </div>
+          {readOnlyDownload}
           {canReport && <button onClick={() => { setModalOpen(true); setEditIssue(null); }}
             className="flex items-center gap-2 bg-gold/90 hover:bg-gold text-charcoal text-xs font-semibold px-3 py-2 rounded-lg transition-colors">
             <Plus size={14} /> {t("reportButton")}
@@ -581,6 +727,7 @@ export function MaintenanceSection() {
           />
         )}
 
+        {reportDialog}
         <IssueModal open={modalOpen && (editIssue ? canManage : canReport)} onClose={() => { setModalOpen(false); setEditIssue(null); }}
           onSave={editIssue ? handleEdit : handleCreate}
           initial={editIssue ?? undefined}
@@ -729,16 +876,7 @@ export function MaintenanceSection() {
 
               {/* Download PDF (opens dialog to confirm "family report" baseline) */}
               <button
-                onClick={() => {
-                  // Default the checkbox: ON if no baseline yet OR >=5 days since the last one.
-                  let defaultChecked = true;
-                  if (lastFamilyReportAt) {
-                    const days = (Date.now() - new Date(lastFamilyReportAt).getTime()) / 86400000;
-                    defaultChecked = days >= 5;
-                  }
-                  setExportMarkAsFamily(defaultChecked);
-                  setExportDialogOpen(true);
-                }}
+                onClick={openReport}
                 disabled={displayIssues.length === 0}
                 title="Download current view as PDF"
                 className="flex-shrink-0 p-1.5 rounded-full border border-border hover:bg-muted transition-colors text-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed">
@@ -1073,136 +1211,7 @@ export function MaintenanceSection() {
         userId={userId}
       />
 
-      {/* Export PDF — confirm whether this download is the weekly family report */}
-      <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Download repairs report</DialogTitle>
-            <DialogDescription>
-              {lastFamilyReportAt ? (
-                <>Last family report marked on{" "}
-                  <span className="font-medium text-foreground">
-                    {format(parseISO(lastFamilyReportAt), "dd MMM yyyy, HH:mm")}
-                  </span>.
-                </>
-              ) : (
-                <>No family report baseline set yet.</>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/40 p-3 cursor-pointer">
-            <Checkbox
-              checked={exportMarkAsFamily}
-              onCheckedChange={(v) => setExportMarkAsFamily(v === true)}
-              className="mt-0.5"
-            />
-            <span className="text-sm leading-snug">
-              <span className="font-medium">This is the weekly family report</span>
-              <span className="block text-xs text-muted-foreground mt-0.5">
-                Updates the baseline so the next report highlights what's new since today.
-                Leave unchecked for personal/interim downloads.
-              </span>
-            </span>
-          </label>
-
-          <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
-            <div className="text-sm font-medium">Backdate baseline (optional)</div>
-            {lastFamilyReportAt ? (
-              <p className="text-xs text-foreground">
-                Current baseline:{" "}
-                <span className="font-medium">
-                  {format(parseISO(lastFamilyReportAt), "dd MMM yyyy, HH:mm")}
-                </span>
-                <span className="text-muted-foreground"> — everything after this date is highlighted.</span>
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Set the baseline to the date of your previous family report so this download
-                highlights everything that's changed since then.
-              </p>
-            )}
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={backdateValue}
-                max={localDateKey(new Date())}
-                onChange={(e) => setBackdateValue(e.target.value)}
-                className="flex-1 h-9 px-2 rounded-md border border-border bg-background text-sm"
-              />
-              <button
-                type="button"
-                disabled={!backdateValue}
-                onClick={() => {
-                  if (!backdateValue) return;
-                  const iso = new Date(`${backdateValue}T00:00:00`).toISOString();
-                  setLastFamilyReportAt(iso);
-                  toast.success(`Baseline set to ${format(parseISO(iso), "dd MMM yyyy")}`);
-                }}
-                className="h-9 px-3 rounded-md border border-border text-sm hover:bg-muted disabled:opacity-50"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <button
-              onClick={() => setExportDialogOpen(false)}
-              className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted">
-              Cancel
-            </button>
-            <button
-              onClick={async () => {
-                const sortedForExport =
-                  viewMode === "table"
-                    ? sortForTable(displayIssues)
-                    : viewMode === "board"
-                      ? [...displayIssues].sort(
-                          (a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9),
-                        )
-                      : displayIssues;
-
-                let issuesForExport = sortedForExport;
-                if (includeNotes && sortedForExport.length > 0) {
-                  const ids = sortedForExport.map(i => i.id);
-                  const { data: descs } = await supabase
-                    .from("maintenance_issues")
-                    .select("id, description")
-                    .in("id", ids);
-                  const descMap = new Map((descs ?? []).map(d => [d.id, d.description]));
-                  issuesForExport = sortedForExport.map(i => ({
-                    ...i,
-                    description: descMap.get(i.id) ?? i.description ?? null,
-                  }));
-                }
-
-                await exportRepairsPDF({
-                  issues: issuesForExport,
-                  viewMode: viewMode === "table" ? "list" : "tile",
-                  includeNotes,
-                  sinceTimestamp: lastFamilyReportAt,
-                  filters: {
-                    propertyName: filterProp
-                      ? properties.find(p => p.id === filterProp)?.name ?? null
-                      : null,
-                    category: filterCat || null,
-                    priority: filterPri || null,
-                    search: search || null,
-                  },
-                });
-
-                if (exportMarkAsFamily) {
-                  setLastFamilyReportAt(new Date().toISOString());
-                }
-                setExportDialogOpen(false);
-              }}
-              className="px-4 py-2 rounded-lg bg-gold text-charcoal text-sm font-medium hover:bg-gold/90">
-              Download PDF
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {reportDialog}
     </div>
   );
 }

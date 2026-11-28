@@ -1,3 +1,4 @@
+import { Textarea } from "@/components/ui/textarea";
 import { plainDateKey, dateInputToPlainDate } from "@/lib/calendarTime";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
@@ -66,6 +67,7 @@ function ModalContent({
 
   const [title, setTitle]             = useState(initial.title ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
+  const [progressNote, setProgressNote] = useState(initial.progress_note ?? "");
   const [category, setCategory]       = useState(initial.category ?? "");
   const [priority, setPriority]       = useState<IssuePriority>(initial.priority ?? "medium");
   const [status, setStatus]           = useState<IssueStatus>(initial.status ?? "reported");
@@ -175,6 +177,7 @@ function ModalContent({
     saved = await onSave({
       title:               title.trim(),
       description:         description || null,
+      ...(mode === "edit" ? { progress_note: progressNote.trim() ? progressNote : null } : {}),
       category:            category || "General",
       priority,
       status,
@@ -349,6 +352,13 @@ function ModalContent({
               rows={3} style={{ fontSize: "1rem" }}
               className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[hsl(var(--gold)/0.4)] resize-none" />
           </div>
+
+          {mode === "edit" && <div>
+            <label htmlFor="repair-progress-note" className="text-xs font-semibold text-muted-foreground mb-1.5 block">
+              {isL ? "Actualización del progreso (se muestra en el informe)" : "Progress update (shown in the report)"}
+            </label>
+            <Textarea id="repair-progress-note" value={progressNote} onChange={e => setProgressNote(e.target.value)} rows={3} className="w-full min-w-0 resize-none" />
+          </div>}
 
           {/* Priority */}
           <div>

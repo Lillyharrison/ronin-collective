@@ -7,6 +7,7 @@ import { IssueStatusBadge, IssuePriorityBadge, STATUS_CONFIG } from "./IssueStat
 import type { MaintenanceIssue, IssueStatus, MaintenanceCategory } from "@/hooks/useMaintenanceIssues";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatDistanceToNow, format } from "date-fns";
+import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
@@ -115,6 +116,15 @@ export function IssueDetailDrawer({ issue, onClose, onEdit, onStatusChange, onAr
           {issue.description && (
             <p className="text-sm text-foreground/80 leading-relaxed">{issue.description}</p>
           )}
+
+          {issue.progress_note && <section className="min-w-0 space-y-1">
+            <h3 className="text-sm font-semibold text-foreground">{isL ? "Actualización del progreso" : "Progress update"}</h3>
+            <p className="text-sm text-foreground whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{issue.progress_note}</p>
+            {issue.progress_note_at && <p className="text-xs text-muted-foreground">
+              {isL ? "Actualizado" : "Updated"} {format(new Date(issue.progress_note_at), "dd MMM", { locale: isL ? es : undefined })}
+              {issue.progress_note_by_name ? ` ${isL ? "por" : "by"} ${issue.progress_note_by_name.split(" ")[0]}` : ""}
+            </p>}
+          </section>}
 
           {/* Meta grid */}
           <div className="grid grid-cols-2 gap-3">
