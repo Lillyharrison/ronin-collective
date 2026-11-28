@@ -60,7 +60,7 @@ it("prints one from-and-until cover row for a consecutive planned span", async (
  }
 });
 
-it("renames statuses and orders property groups as overdue, completed, booked, to be booked", async () => {
+it("orders property groups as overdue, completed, booked, to be booked without a status column", async () => {
  vi.useFakeTimers();
  vi.setSystemTime(new Date("2026-11-28T12:00:00Z"));
  fonts();
@@ -71,9 +71,12 @@ it("renames statuses and orders property groups as overdue, completed, booked, t
   { id: "t", title: "To book item", scheduled_date: "2026-12-06", status: "to_be_booked" },
  ].map(entry => ({ property_id: "h", date_type: "specific", recurrence_months: null, ...entry } as PlannedMaintenanceEntry));
  await exportPlannedReportPDF({ entries: statusEntries, houses: [{ id: "h", name: "House" }], range: { from: "2026-10-29", to: "2026-12-28" }, repairs: [] });
- expect(m.tables.slice(1).map(table => [table.body[0][0], table.body[0][2]])).toEqual([
-  ["Overdue item", "Booked"], ["Completed item", "Recently completed"], ["Booked item", "Booked"], ["To book item", "To be booked"],
- ]);
+ const propertyTables = m.tables.slice(1);
+ expect(propertyTables.map(table => table.head[0])).toEqual(Array.from({ length: 4 }, () => ["What", "When", "Last done"]));
+ expect(propertyTables.map(table => table.body[0][0])).toEqual(["Overdue item", "Completed item", "Booked item", "To book item"]);
+ expect(propertyTables[1].body[0][2]).toBe("15 Nov 2026");
+ expect(propertyTables[0].body[0][2]).toBe("-");
+ expect(propertyTables.flatMap(table => table.body.flat())).not.toContain("Booked");
  expect(m.texts).toEqual(expect.arrayContaining(["Recently completed", "Recently completed (1)", "To be booked", "To be booked (1)"]));
  if (process.env.PLANNED_REPORT_SAMPLE_DIR) {
   mkdirSync(process.env.PLANNED_REPORT_SAMPLE_DIR, { recursive: true });

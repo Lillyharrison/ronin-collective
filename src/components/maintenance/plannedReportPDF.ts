@@ -26,15 +26,11 @@ export interface PlannedReportContext {
 
 const T = {
   en: { title: "Planned Maintenance", houses: "Houses", generated: "Generated", done: "Recently completed", booked: "Booked", to_book: "To be booked", overdue: "Overdue",
-    repair: "Repair visit", date: "Date", house: "House", what: "What", when: "When", status: "Status", last: "Last done",
-    regular: "Regular services", weekly: "weekly", monthly: "monthly", est: "est.", to: "to", none: "No visits with an exact day in this range.",
-    s: { future: "Future", to_be_booked: "To be booked", booked: "Booked", initiated_by_vendor: "Vendor arranging", recurring: "Recurring", as_needed: "As needed", completed: "Recently completed", cancelled: "Cancelled" },
-    next: "Next due" },
+    repair: "Repair visit", date: "Date", house: "House", what: "What", when: "When", last: "Last done",
+    regular: "Regular services", weekly: "weekly", monthly: "monthly", est: "est.", to: "to", none: "No visits with an exact day in this range." },
   es: { title: "Mantenimiento planificado", houses: "Casas", generated: "Generado", done: "Completado recientemente", booked: "Reservado", to_book: "Por reservar", overdue: "Atrasado",
-    repair: "Visita de reparación", date: "Fecha", house: "Casa", what: "Qué", when: "Cuándo", status: "Estado", last: "Última vez",
-    regular: "Servicios regulares", weekly: "semanal", monthly: "mensual", est: "aprox.", to: "al", none: "No hay visitas con día exacto en este periodo.",
-    s: { future: "Futuro", to_be_booked: "Por reservar", booked: "Reservado", initiated_by_vendor: "Lo organiza el proveedor", recurring: "Recurrente", as_needed: "Según necesidad", completed: "Completado recientemente", cancelled: "Cancelado" },
-    next: "Próximo" },
+    repair: "Visita de reparación", date: "Fecha", house: "Casa", what: "Qué", when: "Cuándo", last: "Última vez",
+    regular: "Servicios regulares", weekly: "semanal", monthly: "mensual", est: "aprox.", to: "al", none: "No hay visitas con día exacto en este periodo." },
 };
 
 export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise<void> {
@@ -163,7 +159,6 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   }
 
   // ── House sections ──
-  const statusLabel = (r: ReportRow) => r.block === "done" ? t.s.completed : r.entry.status === "completed" ? t.next : t.s[r.entry.status];
   const whenLabel = (r: ReportRow) => r.isMonthEstimate ? `${fmt(r.whenKey, "MMM yyyy")} (${t.est})`
     : r.whenEndKey ? `${fmt(r.whenKey, "d MMM")} ${t.to} ${fmt(r.whenEndKey)}` : fmt(r.whenKey);
   const order: ReportBlock[] = ["overdue", "done", "booked", "to_book"];
@@ -190,12 +185,12 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
       doc.text(`${blockTitle[block]} (${list.length})`, M, y);
       autoTable(doc, {
         startY: y + 2, margin: { left: M, right: M },
-        head: [[t.what, t.when, t.status, t.last]],
-        body: list.map(r => [r.entry.title, whenLabel(r), statusLabel(r), r.entry.last_service_date ? fmt(r.entry.last_service_date) : "-"]),
+        head: [[t.what, t.when, t.last]],
+        body: list.map(r => [r.entry.title, whenLabel(r), r.entry.last_service_date ? fmt(r.entry.last_service_date) : "-"]),
         styles: { font: PDF_FONT, fontSize: 9, cellPadding: 2, textColor: INK, overflow: "linebreak" },
         headStyles: { fillColor: block === "overdue" ? c : [248, 250, 252], textColor: block === "overdue" ? [255, 255, 255] : MUTED, fontStyle: "bold" },
         bodyStyles: block === "overdue" ? { fillColor: [254, 242, 242] } : {},
-        columnStyles: { 0: { cellWidth: 78 }, 1: { cellWidth: 40 }, 2: { cellWidth: 34 }, 3: { cellWidth: 30 } },
+        columnStyles: { 0: { cellWidth: 96 }, 1: { cellWidth: 56 }, 2: { cellWidth: 30 } },
       });
       y = ((doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY) + 7;
     }
