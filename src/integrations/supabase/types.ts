@@ -838,6 +838,9 @@ export type Database = {
           photo_url: string | null
           photo_urls: string[]
           priority: string
+          progress_note: string | null
+          progress_note_at: string | null
+          progress_note_by: string | null
           property_id: string | null
           related_issue_id: string | null
           reported_by: string
@@ -865,6 +868,9 @@ export type Database = {
           photo_url?: string | null
           photo_urls?: string[]
           priority?: string
+          progress_note?: string | null
+          progress_note_at?: string | null
+          progress_note_by?: string | null
           property_id?: string | null
           related_issue_id?: string | null
           reported_by: string
@@ -892,6 +898,9 @@ export type Database = {
           photo_url?: string | null
           photo_urls?: string[]
           priority?: string
+          progress_note?: string | null
+          progress_note_at?: string | null
+          progress_note_by?: string | null
           property_id?: string | null
           related_issue_id?: string | null
           reported_by?: string
@@ -1803,6 +1812,27 @@ export type Database = {
           updated_at?: string
           user_agent?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      report_baselines: {
+        Row: {
+          baseline_at: string
+          kind: string
+          set_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          baseline_at: string
+          kind: string
+          set_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          baseline_at?: string
+          kind?: string
+          set_by?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -3364,6 +3394,10 @@ export type Database = {
           _radius_m?: number
         }
         Returns: undefined
+      }
+      set_report_baseline: {
+        Args: { _at?: string; _kind: string }
+        Returns: string
       }
       set_timesheet_file: {
         Args: { _path: string; _timesheet_id: string }
