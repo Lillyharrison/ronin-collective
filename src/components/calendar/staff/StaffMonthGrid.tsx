@@ -1,3 +1,4 @@
+import { getShortPropertyName } from "@/lib/shortPropertyName";
 import { format, eachDayOfInterval, endOfMonth, getDay, isToday, isWeekend } from "date-fns";
 import { getPublicHoliday, HOLIDAY_HINT } from "./publicHolidays";
 import { CalendarOff, Settings2, UserCheck } from "lucide-react";
@@ -179,7 +180,7 @@ export function StaffMonthGrid({
                   {workShifts.map((s, si) => {
                     const col = propColor(s.property_id, properties);
                     const prop = properties.find((p) => p.id === s.property_id);
-                    const label = prop?.name ? prop.name.split(" ")[0] : "—";
+                    const label = prop?.name ? getShortPropertyName(prop.name) : "—";
                     const time = s.start_time && s.end_time
                       ? `${formatTime(s.start_time)}–${formatTime(s.end_time)}`
                       : s.start_time ? formatTime(s.start_time) : "";

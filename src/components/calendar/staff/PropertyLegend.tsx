@@ -1,3 +1,4 @@
+import { getShortPropertyName } from "@/lib/shortPropertyName";
 import { CalendarOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { propColor } from "./utils";
@@ -27,7 +28,7 @@ export function PropertyLegend({ properties }: { properties: Property[] }) {
               return (
                 <div key={p.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <div className={cn("w-2 h-2 rounded-full", col.dot)} />
-                  {p.name}
+                  {getShortPropertyName(p.name)}
                 </div>
               );
             })}

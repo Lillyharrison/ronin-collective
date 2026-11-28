@@ -1,3 +1,4 @@
+import { getShortPropertyName } from "@/lib/shortPropertyName";
 import {
   format, eachDayOfInterval, startOfWeek, endOfWeek, addWeeks,
   startOfMonth, endOfMonth, addMonths,
@@ -74,7 +75,7 @@ function leaveAbbrev(s: DisplayShift): string {
 function shiftCellText(s: DisplayShift, properties: Property[]) {
   if (s.is_leave) return leaveLabel(s);
   const prop = properties.find((p) => p.id === s.property_id);
-  const name = prop?.name ?? "—";
+  const name = prop ? getShortPropertyName(prop.name) : "—";
   const timeStr = s.start_time && s.end_time
     ? `${formatTime(s.start_time)}–${formatTime(s.end_time)}`
     : s.start_time ? formatTime(s.start_time) : "";
@@ -115,7 +116,7 @@ function drawPropertyLegend(doc: jsPDF, properties: Property[], usedPropIds: Set
   for (const p of used) {
     const col = getExportPropColor(p.id, properties);
     const [r, g, b] = hexToRgb(col.bg);
-    const label = `${propAbbrev(p)}  ${p.name}`;
+    const label = `${propAbbrev(p)}  ${getShortPropertyName(p.name)}`;
     const textW = doc.getTextWidth(label);
     const itemW = swatchSize + 1 + textW + 5;
     if (x + itemW > marginL + usableWidth) {
@@ -347,7 +348,7 @@ function renderWeeklyStacked(
             doc.setFont("helvetica", "normal");
             doc.setFontSize(6.5);
             const prop = properties.find((p) => p.id === s.property_id);
-            const name = prop?.name ?? "—";
+            const name = prop ? getShortPropertyName(prop.name) : "—";
             const timeStr = s.start_time && s.end_time
               ? `${formatTime(s.start_time)}–${formatTime(s.end_time)}`
               : s.start_time ? formatTime(s.start_time) : "";
@@ -361,6 +362,9 @@ function renderWeeklyStacked(
             lines.forEach((ln, li) => {
               doc.setFont("helvetica", ln.italic ? "italic" : "normal");
               doc.setFontSize(ln.size ?? 6.5);
+              const maxW = width - 2.8;
+              let fs = ln.size ?? 6.5;
+              while (fs > 4.5 && doc.getTextWidth(ln.text) > maxW) { fs -= 0.25; doc.setFontSize(fs); }
               doc.text(ln.text, x + 1.4, y + i * bandH + 2 + li * 2.4, { baseline: "top" });
             });
           });

@@ -1,3 +1,4 @@
+import { getShortPropertyName } from "@/lib/shortPropertyName";
 import { useState } from "react";
 import { format, isToday } from "date-fns";
 import { ClipboardList, Plus, Settings2 } from "lucide-react";
@@ -23,7 +24,8 @@ export interface MobileStaffWeekProps {
 
 function shiftLabel(shift: DisplayShift, properties: Property[]) {
   if (shift.is_leave) return (LEAVE_TYPE_CONFIG[shift.leave_type ?? "other"] ?? LEAVE_TYPE_CONFIG.other).label;
-  return properties.find(p => p.id === shift.property_id)?.name ?? shift.notes?.match(/^📍 (Office|Remote)/)?.[1] ?? "Shift";
+  const n = properties.find(p => p.id === shift.property_id)?.name;
+  return (n ? getShortPropertyName(n) : undefined) ?? shift.notes?.match(/^📍 (Office|Remote)/)?.[1] ?? "Shift";
 }
 
 function shortTime(time: string | null) {

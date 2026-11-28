@@ -46,3 +46,4 @@
 - Screen content translation batches source strings without changing edit models; successful changed translations are cached by user/source hash/language and cleared on sign-out to avoid repeat charges and cross-account reuse.
 
 - Roster uses work, not leave. Draft/publish rights stay separate. Level helpers drive editor/context; saves retain can_add/see_drafts and salaried tracking.
+- Staff Schedule screen and PDF show house names through src/lib/shortPropertyName.ts only; every other screen keeps the stored full name so the database is never renamed.

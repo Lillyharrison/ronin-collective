@@ -1,3 +1,4 @@
+import { getShortPropertyName } from "@/lib/shortPropertyName";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
@@ -49,7 +50,7 @@ function buildExportRows(
         : dayShifts.map((s) => {
             if (s.is_leave) return (LEAVE_TYPE_CONFIG[s.leave_type ?? "other"] ?? LEAVE_TYPE_CONFIG.other).label;
             const prop = properties.find((p) => p.id === s.property_id);
-            const name = prop?.name ?? "—";
+            const name = prop ? getShortPropertyName(prop.name) : "—";
             const timeStr = s.start_time && s.end_time
               ? `${formatTime(s.start_time)}–${formatTime(s.end_time)}`
               : s.start_time ? formatTime(s.start_time) : "";
