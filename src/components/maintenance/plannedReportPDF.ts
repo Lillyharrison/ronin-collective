@@ -6,7 +6,7 @@ import { es } from "date-fns/locale";
 import type { PlannedMaintenanceEntry } from "@/hooks/usePlannedMaintenance";
 import { parseDateOnly, localDateKey } from "@/lib/calendarTime";
 import { loadPdfFontData, installPdfFonts, PDF_FONT } from "./repairsExportPDF";
-import { reportHouseColors, REPORT_STATUS_COLORS, calendarMarks, classifyPlanned, rangeMonths, trimHouse, type ReportBlock, type ReportRange, type ReportRow, type RepairVisit } from "./plannedReport";
+import { reportHouseColors, REPORT_STATUS_COLORS, calendarMarks, classifyPlanned, coverKeyRows, rangeMonths, trimHouse, type ReportBlock, type ReportRange, type ReportRow, type RepairVisit } from "./plannedReport";
 
 type RGB = [number, number, number];
 const GOLD: RGB = [161, 98, 7];
@@ -25,15 +25,15 @@ export interface PlannedReportContext {
 }
 
 const T = {
-  en: { title: "Planned Maintenance", houses: "Houses", generated: "Generated", done: "Done", booked: "Booked", to_book: "Still to book", overdue: "Overdue",
-    key: "Planned visit", repair: "Repair visit", date: "Date", house: "House", what: "What", when: "When", status: "Status", last: "Last done",
+  en: { title: "Planned Maintenance", houses: "Houses", generated: "Generated", done: "Recently completed", booked: "Booked", to_book: "To be booked", overdue: "Overdue",
+    repair: "Repair visit", date: "Date", house: "House", what: "What", when: "When", status: "Status", last: "Last done",
     regular: "Regular services", weekly: "weekly", monthly: "monthly", est: "est.", to: "to", none: "No visits with an exact day in this range.",
-    s: { future: "Future", to_be_booked: "To book", booked: "Booked", initiated_by_vendor: "Vendor arranging", recurring: "Recurring", as_needed: "As needed", completed: "Done", cancelled: "Cancelled" },
+    s: { future: "Future", to_be_booked: "To be booked", booked: "Booked", initiated_by_vendor: "Vendor arranging", recurring: "Recurring", as_needed: "As needed", completed: "Recently completed", cancelled: "Cancelled" },
     next: "Next due" },
-  es: { title: "Mantenimiento planificado", houses: "Casas", generated: "Generado", done: "Hecho", booked: "Reservado", to_book: "Por reservar", overdue: "Atrasado",
-    key: "Visita planificada", repair: "Visita de reparación", date: "Fecha", house: "Casa", what: "Qué", when: "Cuándo", status: "Estado", last: "Última vez",
+  es: { title: "Mantenimiento planificado", houses: "Casas", generated: "Generado", done: "Completado recientemente", booked: "Reservado", to_book: "Por reservar", overdue: "Atrasado",
+    repair: "Visita de reparación", date: "Fecha", house: "Casa", what: "Qué", when: "Cuándo", status: "Estado", last: "Última vez",
     regular: "Servicios regulares", weekly: "semanal", monthly: "mensual", est: "aprox.", to: "al", none: "No hay visitas con día exacto en este periodo.",
-    s: { future: "Futuro", to_be_booked: "Por reservar", booked: "Reservado", initiated_by_vendor: "Lo organiza el proveedor", recurring: "Recurrente", as_needed: "Según necesidad", completed: "Hecho", cancelled: "Cancelado" },
+    s: { future: "Futuro", to_be_booked: "Por reservar", booked: "Reservado", initiated_by_vendor: "Lo organiza el proveedor", recurring: "Recurrente", as_needed: "Según necesidad", completed: "Completado recientemente", cancelled: "Cancelado" },
     next: "Próximo" },
 };
 
@@ -46,6 +46,7 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   const report = classifyPlanned(ctx.entries, ctx.range, today);
   const houseName = (id: string | null) => trimHouse(ctx.houses.find(h => h.id === id)?.name) || "-";
   const marks = calendarMarks(ctx.entries, ctx.repairs, ctx.range, houseName, ctx.showRepairVisits !== false);
+  const keyRows = coverKeyRows(marks);
   const colors = reportHouseColors(ctx.colorHouses ?? ctx.houses);
   const houseColor = (name: string): RGB => colors.get(trimHouse(name)) ?? GOLD;
 
@@ -90,6 +91,8 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
     doc.setFont(PDF_FONT, "bold"); doc.setFontSize(18); setColor(BLOCK_COLOR[k]);
     doc.text(String(report.counts[k]), x + boxW / 2, y + 11, { align: "center" });
     doc.setFont(PDF_FONT, "normal"); doc.setFontSize(9); setColor(BLOCK_COLOR[k]);
+    const labelSize = Math.min(9, 9 * (boxW - 4) / doc.getTextWidth(label));
+    doc.setFontSize(labelSize);
     doc.text(label, x + boxW / 2, y + 18, { align: "center" });
   });
   y += 30;
@@ -133,27 +136,25 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
     }
   });
   y = gridBottom + 5;
-  // Legend
-  doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]); doc.circle(M + 2, y, 1.6, "F");
-  doc.setFontSize(8); setColor(MUTED); doc.text(t.key, M + 5, y + 1);
   if (ctx.showRepairVisits !== false) {
-    doc.setDrawColor(...GOLD); doc.circle(M + 42, y, 1.6, "S"); doc.text(t.repair, M + 45, y + 1);
+    doc.setFontSize(8); setColor(MUTED);
+    doc.setDrawColor(...GOLD); doc.circle(M + 2, y, 1.6, "S"); doc.text(t.repair, M + 5, y + 1);
+    y += 6;
   }
-  y += 6;
 
-  if (marks.length) {
+  if (keyRows.length) {
     autoTable(doc, {
       startY: y, margin: { left: M, right: M },
       head: [[t.date, t.house, t.what]],
-      body: marks.map(m => [fmt(m.day, "EEE d MMM"), m.house, `${m.what}${m.kind === "repair" ? ` (${t.repair.toLowerCase()})` : ""}`]),
+      body: keyRows.map(row => [row.from === row.until ? fmt(row.from, "EEE d MMM") : `${fmt(row.from, "EEE d MMM")} ${t.to} ${fmt(row.until, "EEE d MMM")}`, row.house, `${row.what}${row.kind === "repair" ? ` (${t.repair.toLowerCase()})` : ""}`]),
       styles: { font: PDF_FONT, fontSize: 8, cellPadding: 1.5, textColor: INK, overflow: "linebreak" },
       headStyles: { fillColor: [248, 250, 252], textColor: MUTED, fontStyle: "bold" },
-      columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 40, cellPadding: { left: 5, right: 1.5, top: 1.5, bottom: 1.5 } } },
+      columnStyles: { 0: { cellWidth: 42 }, 1: { cellWidth: 40, cellPadding: { left: 5, right: 1.5, top: 1.5, bottom: 1.5 } } },
       didDrawCell: data => {
         if (data.section !== "body" || data.column.index !== 1) return;
-        const mark = marks[data.row.index];
-        if (!mark) return;
-        doc.setFillColor(...houseColor(mark.house));
+        const row = keyRows[data.row.index];
+        if (!row) return;
+        doc.setFillColor(...houseColor(row.house));
         doc.circle(data.cell.x + 2.5, data.cell.y + 3, 1, "F");
       },
     });
@@ -165,7 +166,7 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   const statusLabel = (r: ReportRow) => r.block === "done" ? t.s.completed : r.entry.status === "completed" ? t.next : t.s[r.entry.status];
   const whenLabel = (r: ReportRow) => r.isMonthEstimate ? `${fmt(r.whenKey, "MMM yyyy")} (${t.est})`
     : r.whenEndKey ? `${fmt(r.whenKey, "d MMM")} ${t.to} ${fmt(r.whenEndKey)}` : fmt(r.whenKey);
-  const order: ReportBlock[] = ["overdue", "booked", "to_book", "done"];
+  const order: ReportBlock[] = ["overdue", "done", "booked", "to_book"];
   const blockTitle: Record<ReportBlock, string> = { overdue: t.overdue, booked: t.booked, to_book: t.to_book, done: t.done };
 
   doc.addPage();

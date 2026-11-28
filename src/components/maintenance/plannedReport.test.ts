@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarMarks, classifyPlanned, rangeMonths, defaultReportHouseIds, reportHouseColors, HOUSE_PALETTE } from "./plannedReport";
+import { calendarMarks, classifyPlanned, coverKeyRows, rangeMonths, defaultReportHouseIds, reportHouseColors, HOUSE_PALETTE } from "./plannedReport";
 import type { PlannedMaintenanceEntry } from "@/hooks/usePlannedMaintenance";
 
 const base: PlannedMaintenanceEntry = {
@@ -35,7 +35,7 @@ describe("classifyPlanned", () => {
     expect(r.rows).toEqual([]); expect(r.regular).toHaveLength(1);
     expect(r.counts).toEqual({ overdue: 0, booked: 0, to_book: 0, done: 0 });
   });
-  it("rolled-forward completed entry is Done and Still to book", () => {
+  it("rolled-forward completed entry is Recently completed and To be booked", () => {
     expect(blocks(e({ status: "completed", recurrence_months: 12, last_service_date: "2026-11-02", date_type: "month_only", scheduled_month: 12, scheduled_year: 2026 })))
       .toEqual(["done", "to_book"]);
     expect(blocks(e({ status: "completed", recurrence_months: 12, last_service_date: "2026-11-02", date_type: "month_only", scheduled_month: 11, scheduled_year: 2027 })))
@@ -47,12 +47,24 @@ describe("classifyPlanned", () => {
   it("excludes cancelled and dateless entries", () => {
     expect(classifyPlanned([e({ status: "cancelled", scheduled_date: "2026-11-30" }), e({})], range, today).rows).toEqual([]);
   });
-  it("vendor arranging counts as still to book", () => {
+  it("vendor arranging counts as to be booked", () => {
     expect(blocks(e({ status: "initiated_by_vendor", scheduled_date: "2026-12-05" }))).toEqual(["to_book"]);
   });
 });
 
 describe("calendar", () => {
+  it("combines consecutive planned cover rows by house and item", () => {
+    const planned = (day: string, house = "Grosvenor Penthouse") => ({ day, kind: "planned" as const, house, what: "Master Bedroom Suede Cleaning & Sealing" });
+    expect(coverKeyRows([planned("2026-11-24"), planned("2026-11-25"), planned("2026-11-26"), planned("2026-11-27")])).toEqual([
+      { from: "2026-11-24", until: "2026-11-27", house: "Grosvenor Penthouse", what: "Master Bedroom Suede Cleaning & Sealing", kind: "planned" },
+    ]);
+    expect(coverKeyRows([planned("2026-11-24"), planned("2026-11-26")])).toHaveLength(2);
+    expect(coverKeyRows([planned("2026-11-24"), planned("2026-11-25", "Another house")])).toHaveLength(2);
+  });
+  it("keeps repair visits as individual cover rows", () => {
+    const repair = (day: string) => ({ day, kind: "repair" as const, house: "House", what: "Repair" });
+    expect(coverKeyRows([repair("2026-11-24"), repair("2026-11-25")])).toHaveLength(2);
+  });
   it("marks planned spans and open repairs, not month estimates", () => {
     const marks = calendarMarks([
       e({ scheduled_date: "2026-12-27", scheduled_end_date: "2026-12-30", status: "booked" }),

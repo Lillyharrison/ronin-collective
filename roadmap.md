@@ -159,3 +159,6 @@
 
 # Planned report follow-up
 - [x] Repair-cover switch, stable house colours, status colours, construction defaults and reminder editing; 30 touched-area tests passed, sample PDF cover/sections visually checked, build clean. Live signed-in download unavailable; sample browser mounting failed, so phone/desktop pop-up layout remains unverified. No database changes.
+
+# Planned report wording and cover spans
+- [x] Combine consecutive planned cover rows, remove the planned legend, order property groups chronologically after Overdue, and rename completion/booking labels in English and Spanish. Twenty-three focused tests passed; sample PDF cover and property sections visually checked, including single-line span dates and fitted summary labels. Dialog and database unchanged.

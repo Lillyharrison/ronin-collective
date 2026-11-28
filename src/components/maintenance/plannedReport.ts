@@ -7,7 +7,7 @@ export type ReportBlock = "overdue" | "booked" | "to_book" | "done";
 export interface ReportRow {
   entry: PlannedMaintenanceEntry;
   block: ReportBlock;
-  /** Date key used for "When" and sorting (done date for Done, target start otherwise). */
+  /** Date key used for "When" and sorting (completion date for Recently completed, target start otherwise). */
   whenKey: string;
   whenEndKey: string | null;
   isMonthEstimate: boolean;
@@ -108,6 +108,39 @@ export function calendarMarks(
     marks.push({ day, kind: "repair", house: houseName(r.property_id), what: r.title });
   }
   return marks.sort((a, b) => a.day.localeCompare(b.day) || a.house.localeCompare(b.house));
+}
+
+export interface CoverKeyRow {
+  from: string;
+  until: string;
+  house: string;
+  what: string;
+  kind: CalendarMark["kind"];
+}
+
+const nextDay = (day: string) => {
+  const [year, month, date] = day.split("-").map(Number);
+  const next = new Date(year, month - 1, date);
+  next.setDate(next.getDate() + 1);
+  return localDateKey(next);
+};
+
+/** One cover row per planned span; repair visits and non-consecutive items stay separate. */
+export function coverKeyRows(marks: CalendarMark[]): CoverKeyRow[] {
+  const rows: CoverKeyRow[] = [];
+  const latest = new Map<string, CoverKeyRow>();
+  for (const mark of marks) {
+    const itemKey = `${mark.kind}\0${mark.house}\0${mark.what}`;
+    const previous = latest.get(itemKey);
+    if (mark.kind === "planned" && previous && nextDay(previous.until) === mark.day) {
+      previous.until = mark.day;
+      continue;
+    }
+    const row: CoverKeyRow = { from: mark.day, until: mark.day, house: mark.house, what: mark.what, kind: mark.kind };
+    rows.push(row);
+    latest.set(itemKey, row);
+  }
+  return rows.sort((a, b) => a.from.localeCompare(b.from) || a.house.localeCompare(b.house) || a.what.localeCompare(b.what) || a.kind.localeCompare(b.kind));
 }
 
 export function daysBetween(from: string, to: string): string[] {
