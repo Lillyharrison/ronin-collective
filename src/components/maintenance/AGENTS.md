@@ -1,0 +1,1 @@
+- Planned report classification is the pure plannedReport.ts (tested); the PDF and pop-up only consume it so counts never drift.
