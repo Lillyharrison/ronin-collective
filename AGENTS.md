@@ -46,4 +46,4 @@
 - Screen content translation batches source strings without changing edit models; successful changed translations are cached by user/source hash/language and cleared on sign-out to avoid repeat charges and cross-account reuse.
 
 - Roster uses work, not leave; draft/publish rights separate; saves keep can_add/see_drafts and salaried tracking.
-- Staff Schedule (screen+PDF) shows house names via src/lib/shortPropertyName.ts; elsewhere full names.
+- Staff Schedule (screen+PDF) names houses via lib/shortPropertyName.ts.
