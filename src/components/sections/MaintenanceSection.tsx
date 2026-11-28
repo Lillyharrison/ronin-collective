@@ -116,7 +116,7 @@ export function MaintenanceSection() {
   const [modalOpen,   setModalOpen]   = useState(false);
   const [editIssue,   setEditIssue]   = useState<MaintenanceIssue | null>(null);
   const [detailIssue, setDetailIssue] = useState<MaintenanceIssue | null>(null);
-  const [allProperties, setAllProperties] = useState<{ id: string; name: string; is_primary?: boolean }[]>([]);
+  const [allProperties, setAllProperties] = useState<{ id: string; name: string; is_primary?: boolean; status?: string | null }[]>([]);
   const [profiles, setProfiles] = useState<{ id: string; name: string; avatar: string | null }[]>([]);
   const [defaultPropApplied, setDefaultPropApplied] = useState(false);
 
@@ -137,8 +137,8 @@ export function MaintenanceSection() {
   useEffect(() => {
     // Properties + vendors are tiny lookups (≤ a few dozen rows) — no limit needed.
     // Profiles can grow; cap at 500 staff which is well above any realistic team size.
-    supabase.from("properties").select("id, name, is_primary")
-      .then(({ data }) => setAllProperties(sortProperties((data ?? []) as { id: string; name: string; is_primary?: boolean }[])));
+    supabase.from("properties").select("id, name, is_primary, status").limit(200)
+      .then(({ data }) => setAllProperties(sortProperties((data ?? []) as { id: string; name: string; is_primary?: boolean; status?: string | null }[])));
     // Family members (principal / extended_family) are never assigned maintenance work — exclude from picker.
     supabase.from("profiles").select("id, full_name, avatar_url, level, is_archived").order("full_name").limit(500)
       .then(({ data }) => setProfiles(filterAssignableStaff((data ?? []) as StaffProfileRow[]).map((p) => ({

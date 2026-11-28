@@ -6,13 +6,13 @@ import { es } from "date-fns/locale";
 import type { PlannedMaintenanceEntry } from "@/hooks/usePlannedMaintenance";
 import { parseDateOnly, localDateKey } from "@/lib/calendarTime";
 import { loadPdfFontData, installPdfFonts, PDF_FONT } from "./repairsExportPDF";
-import { calendarMarks, classifyPlanned, rangeMonths, trimHouse, type ReportBlock, type ReportRange, type ReportRow, type RepairVisit } from "./plannedReport";
+import { reportHouseColors, REPORT_STATUS_COLORS, calendarMarks, classifyPlanned, rangeMonths, trimHouse, type ReportBlock, type ReportRange, type ReportRow, type RepairVisit } from "./plannedReport";
 
 type RGB = [number, number, number];
 const GOLD: RGB = [161, 98, 7];
 const INK: RGB = [17, 24, 39];
 const MUTED: RGB = [100, 116, 139];
-const BLOCK_COLOR: Record<ReportBlock, RGB> = { overdue: [185, 28, 28], booked: [154, 52, 18], to_book: [146, 64, 14], done: [6, 95, 70] };
+const BLOCK_COLOR = REPORT_STATUS_COLORS;
 
 export interface PlannedReportContext {
   entries: PlannedMaintenanceEntry[];
@@ -20,6 +20,8 @@ export interface PlannedReportContext {
   range: ReportRange;
   houses: { id: string | null; name: string }[];
   language?: "en" | "es";
+  showRepairVisits?: boolean;
+  colorHouses?: { name: string }[];
 }
 
 const T = {
@@ -43,7 +45,9 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   const today = localDateKey(new Date());
   const report = classifyPlanned(ctx.entries, ctx.range, today);
   const houseName = (id: string | null) => trimHouse(ctx.houses.find(h => h.id === id)?.name) || "-";
-  const marks = calendarMarks(ctx.entries, ctx.repairs, ctx.range, houseName);
+  const marks = calendarMarks(ctx.entries, ctx.repairs, ctx.range, houseName, ctx.showRepairVisits !== false);
+  const colors = reportHouseColors(ctx.colorHouses ?? ctx.houses);
+  const houseColor = (name: string): RGB => colors.get(trimHouse(name)) ?? GOLD;
 
   const fonts = await loadPdfFontData();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -56,9 +60,24 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   doc.text(t.title, M, 24);
   doc.setFont(PDF_FONT, "normal"); doc.setFontSize(11); setColor(MUTED);
   doc.text(`${fmt(ctx.range.from)} ${t.to} ${fmt(ctx.range.to)}`, M, 32);
-  const housesLine = doc.splitTextToSize(`${t.houses}: ${ctx.houses.map(h => trimHouse(h.name)).join(", ")}`, W - 2 * M);
-  doc.text(housesLine, M, 39);
-  let y = 39 + housesLine.length * 5;
+  doc.text(`${t.houses}:`, M, 40);
+  let y = 44, chipX = M, rowHeight = 0;
+  doc.setFontSize(9);
+  for (const house of ctx.houses) {
+    const name = trimHouse(house.name);
+    const lines: string[] = doc.splitTextToSize(name, W - 2 * M - 12);
+    const width = Math.min(W - 2 * M, Math.max(...lines.map(line => doc.getTextWidth(line))) + 12);
+    const height = Math.max(8, lines.length * 4 + 4);
+    if (chipX + width > W - M) { y += rowHeight + 3; chipX = M; rowHeight = 0; }
+    const c = houseColor(name);
+    doc.setDrawColor(...c); doc.setFillColor(250, 250, 250);
+    doc.roundedRect(chipX, y, width, height, 2, 2, "FD");
+    doc.setFillColor(...c); doc.circle(chipX + 3, y + 4, 1, "F");
+    setColor(INK); doc.text(lines, chipX + 6, y + 5);
+    chipX += width + 3; rowHeight = Math.max(rowHeight, height);
+  }
+  y += rowHeight + 7;
+  doc.setFontSize(11); setColor(MUTED);
   doc.text(`${t.generated}: ${format(new Date(), "d MMM yyyy, HH:mm", { locale })}`, M, y);
   y += 8;
 
@@ -66,11 +85,11 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   const boxW = (W - 2 * M - 9) / 4;
   stats.forEach(([k, label], i) => {
     const x = M + i * (boxW + 3);
-    doc.setDrawColor(226, 232, 240); doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(...BLOCK_COLOR[k]); doc.setFillColor(248, 250, 252);
     doc.roundedRect(x, y, boxW, 22, 2, 2, "FD");
     doc.setFont(PDF_FONT, "bold"); doc.setFontSize(18); setColor(BLOCK_COLOR[k]);
     doc.text(String(report.counts[k]), x + boxW / 2, y + 11, { align: "center" });
-    doc.setFont(PDF_FONT, "normal"); doc.setFontSize(9); setColor(MUTED);
+    doc.setFont(PDF_FONT, "normal"); doc.setFontSize(9); setColor(BLOCK_COLOR[k]);
     doc.text(label, x + boxW / 2, y + 18, { align: "center" });
   });
   y += 30;
@@ -79,8 +98,7 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   const months = rangeMonths(ctx.range);
   const gridW = (W - 2 * M - 6 * (months.length - 1)) / Math.max(months.length, 1);
   const cell = Math.min(gridW / 7, 9);
-  const planned = new Set(marks.filter(m => m.kind === "planned").map(m => m.day));
-  const repair = new Set(marks.filter(m => m.kind === "repair").map(m => m.day));
+
   let gridBottom = y;
   months.forEach(({ year, month }, i) => {
     const x0 = M + i * (gridW + 6);
@@ -97,12 +115,20 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
       const cy = y + 9 + Math.floor(slot / 7) * cell + cell / 2 - 1;
       const k = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
       const inRange = k >= ctx.range.from && k <= ctx.range.to;
-      const r = cell * 0.4;
-      if (planned.has(k)) { doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]); doc.circle(cx, cy, r, "F"); }
-      if (repair.has(k)) { doc.setDrawColor(INK[0], INK[1], INK[2]); doc.setLineWidth(0.4); doc.circle(cx, cy, planned.has(k) ? r + 0.6 : r, "S"); }
+      // Keep the date readable, with distinct side-by-side house/kind marks below it.
+      const dayMarks = [...new Map(marks.filter(m => m.day === k).map(m => [`${m.house}:${m.kind}`, m])).values()];
+      const columns = Math.min(dayMarks.length, 4);
+      dayMarks.forEach((mark, index) => {
+        const c = houseColor(mark.house);
+        const markW = (cell - 1) / Math.max(columns, 1);
+        const mx = cx - cell / 2 + 0.5 + (index % 4) * markW;
+        const my = cy + 1.5 + Math.floor(index / 4) * 1.3;
+        doc.setFillColor(...c); doc.setDrawColor(...c); doc.setLineWidth(0.25);
+        doc.rect(mx + 0.15, my, markW - 0.3, 1, mark.kind === "planned" ? "F" : "S");
+      });
       doc.setFontSize(7.5);
-      setColor(planned.has(k) ? [255, 255, 255] : inRange ? INK : [203, 213, 225]);
-      doc.text(String(d), cx, cy + 1, { align: "center" });
+      setColor(inRange ? INK : [203, 213, 225]);
+      doc.text(String(d), cx, cy + 0.5, { align: "center" });
       gridBottom = Math.max(gridBottom, cy + cell / 2);
     }
   });
@@ -110,7 +136,9 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
   // Legend
   doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]); doc.circle(M + 2, y, 1.6, "F");
   doc.setFontSize(8); setColor(MUTED); doc.text(t.key, M + 5, y + 1);
-  doc.setDrawColor(INK[0], INK[1], INK[2]); doc.circle(M + 42, y, 1.6, "S"); doc.text(t.repair, M + 45, y + 1);
+  if (ctx.showRepairVisits !== false) {
+    doc.setDrawColor(...GOLD); doc.circle(M + 42, y, 1.6, "S"); doc.text(t.repair, M + 45, y + 1);
+  }
   y += 6;
 
   if (marks.length) {
@@ -120,7 +148,14 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
       body: marks.map(m => [fmt(m.day, "EEE d MMM"), m.house, `${m.what}${m.kind === "repair" ? ` (${t.repair.toLowerCase()})` : ""}`]),
       styles: { font: PDF_FONT, fontSize: 8, cellPadding: 1.5, textColor: INK, overflow: "linebreak" },
       headStyles: { fillColor: [248, 250, 252], textColor: MUTED, fontStyle: "bold" },
-      columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 40 } },
+      columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 40, cellPadding: { left: 5, right: 1.5, top: 1.5, bottom: 1.5 } } },
+      didDrawCell: data => {
+        if (data.section !== "body" || data.column.index !== 1) return;
+        const mark = marks[data.row.index];
+        if (!mark) return;
+        doc.setFillColor(...houseColor(mark.house));
+        doc.circle(data.cell.x + 2.5, data.cell.y + 3, 1, "F");
+      },
     });
   } else {
     doc.setFontSize(9); doc.text(t.none, M, y + 2);
@@ -140,9 +175,11 @@ export async function exportPlannedReportPDF(ctx: PlannedReportContext): Promise
     const regular = report.regular.filter(e => e.property_id === house.id);
     if (!rows.length && !regular.length) continue;
     if (y > 250) { doc.addPage(); y = 18; }
-    doc.setFont(PDF_FONT, "bold"); doc.setFontSize(15); setColor(INK);
-    doc.text(trimHouse(house.name), M, y);
-    doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]); doc.setLineWidth(0.5); doc.line(M, y + 2, W - M, y + 2);
+    doc.setFont(PDF_FONT, "bold"); doc.setFontSize(15); setColor(houseColor(house.name));
+    const heading = doc.splitTextToSize(trimHouse(house.name), W - 2 * M);
+    doc.text(heading, M, y);
+    y += (heading.length - 1) * 6;
+    doc.setDrawColor(...houseColor(house.name)); doc.setLineWidth(0.5); doc.line(M, y + 2, W - M, y + 2);
     y += 9;
     for (const block of order) {
       const list = rows.filter(r => r.block === block);

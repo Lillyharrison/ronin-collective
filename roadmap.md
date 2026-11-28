@@ -156,3 +156,6 @@
 
 # Desktop entry sizing
 - [x] Enlarge only listed entry windows and notes at 1024px and above. 46 touched-form tests passed; preview-style checks at 390/768/1023/1024/1280px confirm unchanged smaller-screen sizing and no horizontal overflow in the checked repair form fixture. Database and save logic unchanged; live signed-in forms were not exercised.
+
+# Planned report follow-up
+- [x] Repair-cover switch, stable house colours, status colours, construction defaults and reminder editing; 30 touched-area tests passed, sample PDF cover/sections visually checked, build clean. Live signed-in download unavailable; sample browser mounting failed, so phone/desktop pop-up layout remains unverified. No database changes.

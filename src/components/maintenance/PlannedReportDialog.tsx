@@ -3,26 +3,27 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { localDateKey } from "@/lib/calendarTime";
 import type { PlannedMaintenanceEntry } from "@/hooks/usePlannedMaintenance";
-import { classifyPlanned, defaultRange, trimHouse, type ReportRange, type RepairVisit } from "./plannedReport";
+import { classifyPlanned, defaultRange, defaultReportHouseIds, trimHouse, type ReportHouse, type ReportRange, type RepairVisit } from "./plannedReport";
 import { exportPlannedReportPDF } from "./plannedReportPDF";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entries: PlannedMaintenanceEntry[];
-  properties: { id: string; name: string }[];
+  properties: { id: string; name: string; status?: string | null }[];
 }
 
 export function PlannedReportDialog({ open, onOpenChange, entries, properties }: Props) {
   const { language } = useLanguage();
   const isL = language === "es";
   const houses = useMemo(() => {
-    const list: { id: string | null; name: string }[] = properties.map(p => ({ id: p.id, name: trimHouse(p.name) }));
+    const list: ReportHouse[] = properties.map(p => ({ id: p.id, name: trimHouse(p.name), status: p.status }));
     if (entries.some(e => !e.property_id)) list.push({ id: null, name: isL ? "Todas las casas" : "All houses" });
     return list;
   }, [properties, entries, isL]);
@@ -30,11 +31,13 @@ export function PlannedReportDialog({ open, onOpenChange, entries, properties }:
   const [houseIds, setHouseIds] = useState<Set<string | null>>(new Set());
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [showRepairVisits, setShowRepairVisits] = useState(true);
 
   useEffect(() => {
     if (!open) return;
     setRange(defaultRange());
-    setHouseIds(new Set(houses.map(h => h.id)));
+    setHouseIds(defaultReportHouseIds(houses));
+    setShowRepairVisits(true);
     setExcluded(new Set());
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -53,7 +56,7 @@ export function PlannedReportDialog({ open, onOpenChange, entries, properties }:
   const realIds = ticked.map(h => h.id).filter((id): id is string => !!id);
   const repairs = useQuery({
     queryKey: ["planned-report-repairs", range.from, range.to, realIds.join(",")],
-    enabled: open && validRange && realIds.length > 0,
+    enabled: open && showRepairVisits && validRange && realIds.length > 0,
     queryFn: async (): Promise<RepairVisit[]> => {
       const { data, error } = await supabase.from("maintenance_issues")
         .select("id, title, property_id, scheduled_date, status, is_archived")
@@ -70,7 +73,7 @@ export function PlannedReportDialog({ open, onOpenChange, entries, properties }:
   async function download() {
     setBusy(true);
     try {
-      await exportPlannedReportPDF({ entries: included, repairs: repairs.data ?? [], range, houses: ticked, language: isL ? "es" : "en" });
+      await exportPlannedReportPDF({ entries: included, repairs: repairs.data ?? [], range, houses: ticked, colorHouses: houses, showRepairVisits, language: isL ? "es" : "en" });
       onOpenChange(false);
     } catch { toast.error(isL ? "No se pudo descargar el informe" : "Could not download report"); }
     finally { setBusy(false); }
@@ -97,8 +100,13 @@ export function PlannedReportDialog({ open, onOpenChange, entries, properties }:
             </label>
           </div>
           {!validRange && <p className="text-sm text-destructive">{isL ? "La fecha de inicio debe ser anterior a la final." : "The start date must be before the end date."}</p>}
+          <label className="flex items-center gap-3 min-h-11 min-w-0 cursor-pointer">
+            <Switch checked={showRepairVisits} disabled={busy} onCheckedChange={setShowRepairVisits} />
+            <span className="min-w-0 text-sm break-words">{isL ? "Mostrar visitas de reparación programadas en la portada" : "Show scheduled repair visits on the cover"}</span>
+          </label>
           <section className="min-w-0 space-y-1">
             <h3 className="text-sm font-semibold">{isL ? "Casas" : "Houses"}</h3>
+            <p className="text-sm text-muted-foreground">{isL ? "Las casas en construcción no se seleccionan por defecto." : "Under construction houses are off by default."}</p>
             {houses.map(h => <label key={h.id ?? "all"} className="flex items-center gap-3 min-h-11 py-2 cursor-pointer min-w-0">
               <Checkbox checked={houseIds.has(h.id)} disabled={busy} onCheckedChange={c => setHouseIds(s => toggle(s, h.id, c === true))} />
               <span className="min-w-0 text-sm break-words [overflow-wrap:anywhere]">{h.name}</span>
@@ -126,7 +134,7 @@ export function PlannedReportDialog({ open, onOpenChange, entries, properties }:
         </div>
         <DialogFooter className="shrink-0 gap-2">
           <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{isL ? "Cancelar" : "Cancel"}</Button>
-          <Button disabled={busy || !validRange || included.length === 0 || repairs.isFetching} onClick={download}>
+          <Button disabled={busy || !validRange || included.length === 0 || (showRepairVisits && repairs.isFetching)} onClick={download}>
             {busy ? (isL ? "Preparando PDF…" : "Preparing PDF…") : (isL ? "Descargar PDF" : "Download PDF")}
           </Button>
         </DialogFooter>

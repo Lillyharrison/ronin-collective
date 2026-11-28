@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarMarks, classifyPlanned, rangeMonths } from "./plannedReport";
+import { calendarMarks, classifyPlanned, rangeMonths, defaultReportHouseIds, reportHouseColors, HOUSE_PALETTE } from "./plannedReport";
 import type { PlannedMaintenanceEntry } from "@/hooks/usePlannedMaintenance";
 
 const base: PlannedMaintenanceEntry = {
@@ -65,5 +65,33 @@ describe("calendar", () => {
   });
   it("caps months at 3", () => {
     expect(rangeMonths({ from: "2026-10-29", to: "2027-02-01" })).toHaveLength(3);
+  });
+});
+
+ describe("report follow-up rules", () => {
+  it("repair switch off removes only repair marks", () => {
+    const entries = [e({ scheduled_date: "2026-11-30", status: "booked" })];
+    const repairs = [{ id: "r", title: "Leak", property_id: "h1", scheduled_date: "2026-11-30", status: "scheduled" }];
+    expect(calendarMarks(entries, repairs, range, () => "House").map(m => m.kind)).toEqual(["planned", "repair"]);
+    expect(calendarMarks(entries, repairs, range, () => "House", false).map(m => m.kind)).toEqual(["planned"]);
+  });
+  it("construction defaults follow status, not house names", () => {
+    expect([...defaultReportHouseIds([
+      { id: "a", name: "Aman Residence", status: "active" },
+      { id: "b", name: "Other house", status: "under_construction" },
+      { id: "c", name: "Normal" }, { id: null, name: "All houses" },
+    ])]).toEqual(["a", "c", null]);
+  });
+  it("assigns colours in sorted trimmed house order regardless of input order", () => {
+    const houses = [{ name: "Zulu " }, { name: "Alpha" }];
+    const colors = reportHouseColors(houses);
+    expect(colors.get("Alpha")).toEqual(HOUSE_PALETTE[0]);
+    expect(colors.get("Zulu")).toEqual(HOUSE_PALETTE[1]);
+    expect(reportHouseColors([...houses].reverse())).toEqual(colors);
+    expect(new Set(HOUSE_PALETTE.map(c => c.join(","))).size).toBe(10);
+  });
+  it("retains both houses on a shared calendar day", () => {
+    const marks = calendarMarks([e({ property_id: "a", scheduled_date: "2026-11-30", status: "booked" }), e({ property_id: "b", scheduled_date: "2026-11-30", status: "booked" })], [], range, id => id ?? "");
+    expect(marks.map(m => m.house)).toEqual(["a", "b"]);
   });
 });

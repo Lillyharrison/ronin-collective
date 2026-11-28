@@ -45,6 +45,11 @@ const RECURRENCE_OPTIONS = [
   { value: "custom", label: "Custom interval…" },
 ];
 
+export function normalizeReminderDays(value: string): number {
+  const days = parseInt(value, 10);
+  return Number.isNaN(days) ? 90 : Math.min(365, Math.max(1, days));
+}
+
 export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendors, properties, profiles, userId }: Props) {
   const { language } = useLanguage();
   const isL = language === "es";
@@ -63,7 +68,7 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
   const [endCalOpen, setEndCalOpen] = useState(false);
   const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
   const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [reminderDays, setReminderDays] = useState(90);
+  const [reminderDays, setReminderDays] = useState("90");
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [recurrence, setRecurrence] = useState("");
   const [customMonths, setCustomMonths] = useState("");
@@ -98,7 +103,7 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
       setSpecificTime(initial.scheduled_time ? initial.scheduled_time.slice(0, 5) : "");
       setMonth(initial.scheduled_month ?? new Date().getMonth() + 1);
       setYear(initial.scheduled_year ?? new Date().getFullYear());
-      setReminderDays(initial.reminder_days > 0 ? initial.reminder_days : 90);
+      setReminderDays(String(initial.reminder_days > 0 ? initial.reminder_days : 90));
       setReminderEnabled(initial.reminder_days > 0);
       setLastServiceDate(initial.last_service_date ?? "");
       const rec = initial.recurrence_months;
@@ -111,7 +116,7 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
       setTitle(""); setDescription(""); setVendorId(""); setPropertyId("");
       setAssignedTo(""); setDateType("month_only"); setSpecificDate(undefined); setSpecificEndDate(undefined); setSpecificTime("");
       setMonth(new Date().getMonth() + 1); setYear(new Date().getFullYear());
-      setReminderDays(90); setReminderEnabled(true); setRecurrence(""); setCustomMonths(""); setLastServiceDate("");
+      setReminderDays("90"); setReminderEnabled(true); setRecurrence(""); setCustomMonths(""); setLastServiceDate("");
     }
   }, [open, initial]);
 
@@ -120,6 +125,8 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
 
   const handleSave = async () => {
     if (!title.trim()) return;
+    const savedReminderDays = normalizeReminderDays(reminderDays);
+    setReminderDays(String(savedReminderDays));
     setSaving(true);
     const recurrenceMonths = recurrence === "weekly"
       ? -1
@@ -137,12 +144,12 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
       if (dateType === "specific" && specificDate) return "booked";
       // Fall back to existing default logic for month-only / no date
       if (initial?.status) return initial.status;
-      if (!reminderEnabled || !reminderDays) return "to_be_booked";
+      if (!reminderEnabled || !savedReminderDays) return "to_be_booked";
       let target: Date | null = null;
       if (dateType === "month_only") target = new Date(year, month - 1, 1);
       if (!target) return "to_be_booked";
       const daysOut = Math.ceil((target.getTime() - Date.now()) / 86400000);
-      return daysOut > reminderDays ? "future" : "to_be_booked";
+      return daysOut > savedReminderDays ? "future" : "to_be_booked";
     })();
 
     await onSave({
@@ -157,7 +164,7 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
       scheduled_time: dateType === "specific" && specificTime ? specificTime + ":00" : null,
       scheduled_month: dateType === "month_only" ? month : null,
       scheduled_year: dateType === "month_only" ? year : null,
-      reminder_days: reminderEnabled ? reminderDays : 0,
+      reminder_days: reminderEnabled ? savedReminderDays : 0,
       recurrence_months: recurrenceMonths,
       status: autoStatus,
       last_service_date: lastServiceDate || null,
@@ -432,7 +439,8 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
                     min={1}
                     max={365}
                     value={reminderDays}
-                    onChange={e => setReminderDays(parseInt(e.target.value) || 90)}
+                    onChange={e => setReminderDays(e.target.value)}
+                    onBlur={() => setReminderDays(String(normalizeReminderDays(reminderDays)))}
                     className="w-24"
                   />
                   <span className="text-sm text-muted-foreground">days before</span>

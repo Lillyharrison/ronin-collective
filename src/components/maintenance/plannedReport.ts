@@ -90,7 +90,7 @@ export interface CalendarMark { day: string; kind: "planned" | "repair"; house: 
 
 /** Grid marks: exact-day planned visits (spans expanded) and open scheduled repair visits, clipped to range. */
 export function calendarMarks(
-  entries: PlannedMaintenanceEntry[], repairs: RepairVisit[], range: ReportRange, houseName: (id: string | null) => string,
+  entries: PlannedMaintenanceEntry[], repairs: RepairVisit[], range: ReportRange, houseName: (id: string | null) => string, showRepairs = true,
 ): CalendarMark[] {
   const marks: CalendarMark[] = [];
   for (const e of entries) {
@@ -101,7 +101,7 @@ export function calendarMarks(
       marks.push({ day, kind: "planned", house: houseName(e.property_id), what: e.title });
     }
   }
-  for (const r of repairs) {
+  for (const r of showRepairs ? repairs : []) {
     const day = key(r.scheduled_date);
     if (!day || r.status === "resolved" || r.status === "archived" || r.is_archived) continue;
     if (day < range.from || day > range.to) continue;
@@ -133,3 +133,21 @@ export function defaultRange(today = new Date()): ReportRange {
 }
 
 export const trimHouse = (name: string | null | undefined) => (name ?? "").trim();
+
+export interface ReportHouse { id: string | null; name: string; status?: string | null }
+export const defaultReportHouseIds = (houses: ReportHouse[]) =>
+  new Set(houses.filter(h => h.status !== "under_construction").map(h => h.id));
+
+export type ReportRGB = [number, number, number];
+// Muted house identifiers deliberately exclude status red, green and blue.
+export const HOUSE_PALETTE: ReportRGB[] = [
+  [143, 108, 38], [120, 85, 145], [161, 113, 69], [145, 93, 124], [112, 104, 76],
+  [105, 85, 113], [151, 128, 63], [118, 101, 89], [143, 115, 143], [99, 96, 84],
+];
+export const REPORT_STATUS_COLORS: Record<ReportBlock, ReportRGB> = {
+  overdue: [185, 28, 28], booked: [21, 112, 62], to_book: [30, 91, 170], done: [100, 100, 100],
+};
+export function reportHouseColors(houses: Pick<ReportHouse, "name">[]): Map<string, ReportRGB> {
+  const names = [...new Set(houses.map(h => trimHouse(h.name)))].sort((a, b) => a.localeCompare(b, "en"));
+  return new Map(names.map((name, i) => [name, HOUSE_PALETTE[i % HOUSE_PALETTE.length]]));
+}
