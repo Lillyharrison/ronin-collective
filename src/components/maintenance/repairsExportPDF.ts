@@ -51,11 +51,11 @@ function getPropertyPalette(name?: string | null) {
   return PROPERTY_PALETTE[hashStr(lower) % PROPERTY_PALETTE.length];
 }
 
-const PDF_FONT = "InterPdf";
+export const PDF_FONT = "InterPdf";
 const PDF_FONT_REGULAR_FILE = "Inter-Regular.ttf";
 const PDF_FONT_SEMIBOLD_FILE = "Inter-SemiBold.ttf";
 
-interface PdfFontData {
+export interface PdfFontData {
   regular: string;
   semibold: string;
 }
@@ -74,7 +74,7 @@ async function fontUrlToBase64(url: string): Promise<string> {
   return btoa(binary);
 }
 
-function loadPdfFontData(): Promise<PdfFontData> {
+export function loadPdfFontData(): Promise<PdfFontData> {
   pdfFontDataPromise ??= Promise.all([
     fontUrlToBase64(interRegularUrl),
     fontUrlToBase64(interSemiBoldUrl),
@@ -82,7 +82,7 @@ function loadPdfFontData(): Promise<PdfFontData> {
   return pdfFontDataPromise;
 }
 
-function installPdfFonts(doc: jsPDF, fonts: PdfFontData) {
+export function installPdfFonts(doc: jsPDF, fonts: PdfFontData) {
   doc.addFileToVFS(PDF_FONT_REGULAR_FILE, fonts.regular);
   doc.addFont(PDF_FONT_REGULAR_FILE, PDF_FONT, "normal");
   doc.addFileToVFS(PDF_FONT_SEMIBOLD_FILE, fonts.semibold);

@@ -8,7 +8,6 @@ const rule = "Task due_date and repair scheduled_date are plain DATE keys; parse
 const plannedOnly = new Set([
   "src/components/maintenance/PlannedMaintenanceList.tsx",
   "src/components/maintenance/PlannedMaintenanceModal.tsx",
-  "src/components/maintenance/plannedExportPDF.ts",
   "supabase/functions/planned-maintenance-reminder/index.ts",
   "src/lib/maintenanceNotifications.ts",
 ]);

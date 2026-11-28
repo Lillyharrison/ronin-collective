@@ -4,7 +4,7 @@ import { PlannedMaintenanceEntry } from "@/hooks/usePlannedMaintenance";
 import { cn } from "@/lib/utils";
 import { format, parseISO, differenceInDays, isPast } from "date-fns";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
-import { exportPlannedMaintenancePDF } from "./plannedExportPDF";
+import { PlannedReportDialog } from "./PlannedReportDialog";
 
 const MONTHS_SHORT = [
   "Jan","Feb","Mar","Apr","May","Jun",
@@ -69,6 +69,7 @@ export function PlannedMaintenanceList({
   const [search, setSearch] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [copyOpen, setCopyOpen] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [viewMode, setViewMode] = useLocalStorage<PlannedViewMode>("planned_maintenance_view_mode", "list");
   // Cascading sort: stack of up to 3 { col, asc } entries. Index 0 = primary, 1 = secondary, 2 = tertiary.
   const [sortStack, setSortStack] = useState<{ col: string; asc: boolean }[]>([{ col: "Title", asc: true }]);
@@ -249,19 +250,9 @@ export function PlannedMaintenanceList({
               </button>
             </div>
             <button
-              onClick={() => exportPlannedMaintenancePDF({
-                entries: sorted,
-                viewMode,
-                filters: {
-                  propertyName: propertyFilter
-                    ? properties.find(p => p.id === propertyFilter)?.name ?? null
-                    : null,
-                  status: filterStatus || null,
-                  search: search || null,
-                },
-              })}
-              disabled={sorted.length === 0}
-              title="Download current view as PDF"
+              onClick={() => setReportOpen(true)}
+              disabled={entries.length === 0}
+              title="Download planned maintenance report"
               className="p-2 rounded-lg border border-border hover:bg-muted transition-colors text-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed">
               <Download size={15} />
             </button>
@@ -633,6 +624,7 @@ export function PlannedMaintenanceList({
           </table>
         </div>
       )}
+      <PlannedReportDialog open={reportOpen} onOpenChange={setReportOpen} entries={entries} properties={properties} />
     </div>
   );
 }

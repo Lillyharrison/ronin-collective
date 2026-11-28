@@ -46,3 +46,4 @@
 - Screen content translation batches source strings without changing edit models; successful changed translations are cached by user/source hash/language and cleared on sign-out to avoid repeat charges and cross-account reuse.
 
 - Roster uses work, not leave. Draft/publish rights stay separate. Level helpers drive editor/context; saves retain can_add/see_drafts and salaried tracking.
+- Planned maintenance family report classification lives in src/components/maintenance/plannedReport.ts (pure, tested); the PDF and pop-up only consume it, so counts and blocks never drift.
