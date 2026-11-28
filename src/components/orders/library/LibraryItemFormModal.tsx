@@ -174,7 +174,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
   return (
     <>
       <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-        <DialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-lg">
+        <DialogContent className="desktop-entry-dialog h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {item && !duplicating
@@ -335,7 +335,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
 
             <div>
               <Label className="text-xs">{isL ? "Notas" : "Notes"}</Label>
-              <Textarea
+              <Textarea className="desktop-entry-textarea"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={4}

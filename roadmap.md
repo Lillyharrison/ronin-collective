@@ -153,3 +153,6 @@
 # Repairs report upgrade
 - [x] Progress field, reporter attribution and progress-only PDF highlighting.
 - [x] Shared database baseline and selectable report entries; focused tests and sample PDF/phone dialog checks. Live saves not exercised because the requesting account has no preview sign-in.
+
+# Desktop entry sizing
+- [x] Enlarge only listed entry windows and notes at 1024px and above. 46 touched-form tests passed; preview-style checks at 390/768/1023/1024/1280px confirm unchanged smaller-screen sizing and no horizontal overflow in the checked repair form fixture. Database and save logic unchanged; live signed-in forms were not exercised.

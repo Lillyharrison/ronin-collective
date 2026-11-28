@@ -63,7 +63,7 @@ export function AddToShoppingListSheet({ item, open, onClose, onAdded }: Props) 
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-md">
+      <DialogContent className="desktop-entry-dialog h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg">
             {isL ? "Añadir a Mi lista" : "Add to My list"}
@@ -102,7 +102,7 @@ export function AddToShoppingListSheet({ item, open, onClose, onAdded }: Props) 
               {isL ? "Notas adicionales" : "Additional notes"}{" "}
               <span className="text-xs text-muted-foreground">({isL ? "opcional" : "optional"})</span>
             </Label>
-            <Textarea
+            <Textarea className="desktop-entry-textarea"
               id="notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

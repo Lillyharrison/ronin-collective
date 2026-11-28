@@ -197,7 +197,7 @@ export function RulesManager({ rules, propertyId, onReload }: Props) {
             <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
               placeholder="Description / details (optional)"
               rows={2}
-              className="w-full text-sm bg-muted/50 border border-border rounded-lg px-3 py-2 outline-none focus:border-gold resize-none" />
+              className="desktop-entry-textarea w-full text-sm bg-muted/50 border border-border rounded-lg px-3 py-2 outline-none focus:border-gold resize-none" />
 
             {/* Color */}
             <div>

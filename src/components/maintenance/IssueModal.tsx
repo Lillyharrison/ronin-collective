@@ -222,7 +222,7 @@ function ModalContent({
       }}
     >
       <div
-        className="w-full sm:max-w-lg bg-background rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden h-[90dvh] sm:h-auto sm:max-h-[90dvh]"
+        className="desktop-entry-dialog w-full sm:max-w-lg bg-background rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden h-[90dvh] sm:h-auto sm:max-h-[90dvh]"
         onClick={e => e.stopPropagation()}
       >
         {logged ? (
@@ -350,14 +350,14 @@ function ModalContent({
             <textarea value={description} onChange={e => setDescription(e.target.value)}
               placeholder={isL ? "Contexto adicional — cuándo empezó, qué tan grave es…" : "Any additional context — when did it start, how severe, etc."}
               rows={3} style={{ fontSize: "1rem" }}
-              className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[hsl(var(--gold)/0.4)] resize-none" />
+              className="desktop-entry-textarea w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[hsl(var(--gold)/0.4)] resize-none" />
           </div>
 
           {mode === "edit" && <div>
             <label htmlFor="repair-progress-note" className="text-xs font-semibold text-muted-foreground mb-1.5 block">
               {isL ? "Actualización del progreso (se muestra en el informe)" : "Progress update (shown in the report)"}
             </label>
-            <Textarea id="repair-progress-note" value={progressNote} onChange={e => setProgressNote(e.target.value)} rows={3} className="w-full min-w-0 resize-none" />
+            <Textarea id="repair-progress-note" value={progressNote} onChange={e => setProgressNote(e.target.value)} rows={3} className="desktop-entry-textarea w-full min-w-0 resize-none" />
           </div>}
 
           {/* Priority */}

@@ -417,7 +417,7 @@ export function MemberEditDrawer({ member, properties, isEN, canEdit, isMasterAd
   return (
     <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm flex items-stretch sm:items-center justify-center sm:p-4">
       <div role="dialog" aria-modal="true" aria-label={fullName || (isEN ? "Team member" : "Miembro del equipo")}
-        className="member-editor relative bg-charcoal w-full h-[90dvh] sm:h-auto sm:max-h-[90dvh] sm:max-w-2xl sm:rounded-2xl flex flex-col shadow-2xl sm:border border-charcoal-light overflow-hidden">
+        className="desktop-entry-height member-editor relative bg-charcoal w-full h-[90dvh] sm:h-auto sm:max-h-[90dvh] sm:max-w-2xl sm:rounded-2xl flex flex-col shadow-2xl sm:border border-charcoal-light overflow-hidden">
 
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-2 border-b border-charcoal-light shrink-0">
@@ -511,7 +511,7 @@ export function MemberEditDrawer({ member, properties, isEN, canEdit, isMasterAd
                 </div>
               )}
               <Field label={isEN ? "Notes" : "Notas"} wide>
-                <Input value={notes} onChange={e => setNotes(e.target.value)} disabled={!canEdit} className={inputCls} />
+                <Input value={notes} onChange={e => setNotes(e.target.value)} disabled={!canEdit} className={cn(inputCls, "lg:min-h-12")} />
               </Field>
               {canChangeLoginEmail(canEdit || isMasterAdmin, isDraft, member.role) && <LoginEmailRow userId={member.id} isEN={isEN} />}
               {(canEdit || isMasterAdmin) && <Field label={isEN ? "Text size" : "Tamaño del texto"} wide>

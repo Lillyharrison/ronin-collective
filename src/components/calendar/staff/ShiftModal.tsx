@@ -242,7 +242,7 @@ export function ShiftModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full sm:max-w-md bg-background rounded-t-2xl sm:rounded-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col shadow-xl">
+      <div className="desktop-entry-dialog relative z-10 w-full sm:max-w-md bg-background rounded-t-2xl sm:rounded-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col shadow-xl">
         <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-border flex-shrink-0">
           <h2 className="text-base font-semibold">{editShift ? "Edit Shift" : "Add Shift"}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={18} /></button>
@@ -423,7 +423,7 @@ export function ShiftModal({
 
           <div className="space-y-1.5">
             <Label>Notes</Label>
-            <Textarea rows={2} className="resize-none" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+            <Textarea rows={2} className="desktop-entry-textarea resize-none" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
           </div>
         </div>
 

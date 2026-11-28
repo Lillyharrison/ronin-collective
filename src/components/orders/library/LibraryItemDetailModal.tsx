@@ -29,7 +29,7 @@ export function LibraryItemDetailModal({ item, onClose, onEdit, canEdit }: Props
   return (
     <>
       <Dialog open={!!item} onOpenChange={(v) => !v && onClose()}>
-        <DialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-lg">
+        <DialogContent className="desktop-entry-dialog h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-lg pr-8">{item.name}</DialogTitle>
           </DialogHeader>

@@ -306,7 +306,7 @@ function BookWashDrawer({
                 onChange={e => setNotes(e.target.value)}
                 placeholder="Any special instructions…"
                 rows={2}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-none focus:outline-none focus:ring-2 focus:ring-gold/40 placeholder:text-muted-foreground"
+                className="desktop-entry-textarea w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-none focus:outline-none focus:ring-2 focus:ring-gold/40 placeholder:text-muted-foreground"
               />
             </div>
           </div>
@@ -531,7 +531,7 @@ function BookAllDrawer({
                 onChange={e => setNotes(e.target.value)}
                 placeholder="Any special instructions for all vehicles…"
                 rows={2}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-none focus:outline-none focus:ring-2 focus:ring-gold/40 placeholder:text-muted-foreground"
+                className="desktop-entry-textarea w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-none focus:outline-none focus:ring-2 focus:ring-gold/40 placeholder:text-muted-foreground"
               />
             </div>
           </div>
@@ -714,7 +714,7 @@ function VehicleFormModal({
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1.5">Notes</label>
               <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Any notes about this vehicle…"
-                className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-none focus:outline-none focus:ring-2 focus:ring-gold/40 placeholder:text-muted-foreground" />
+                className="desktop-entry-textarea w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-none focus:outline-none focus:ring-2 focus:ring-gold/40 placeholder:text-muted-foreground" />
             </div>
           </div>
 

@@ -116,7 +116,7 @@ export function LeaveModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full sm:max-w-md bg-background rounded-t-2xl sm:rounded-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col shadow-xl">
+      <div className="desktop-entry-dialog relative z-10 w-full sm:max-w-md bg-background rounded-t-2xl sm:rounded-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-border flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -233,7 +233,7 @@ export function LeaveModal({
             </Label>
             <Textarea
               rows={3}
-              className="resize-none"
+              className="desktop-entry-textarea resize-none"
               placeholder="Any details you'd like to share with your manager…"
               value={form.reason}
               onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}

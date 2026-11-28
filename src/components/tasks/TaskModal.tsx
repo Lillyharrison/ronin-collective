@@ -396,7 +396,7 @@ export function TaskModal({ task, onClose, onSaved, defaultDraft = false }: Prop
     return (
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-        <div className="relative w-full sm:max-w-lg bg-card rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl z-10 flex flex-col h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
+        <div className="desktop-entry-dialog relative w-full sm:max-w-lg bg-card rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl z-10 flex flex-col h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
             <div className="flex items-center gap-2">
@@ -577,7 +577,7 @@ export function TaskModal({ task, onClose, onSaved, defaultDraft = false }: Prop
                 </label>
                 <textarea id="task-completion-note" value={completionNote} onChange={e => setCompletionNote(e.target.value)} rows={2}
                   placeholder={isL ? "Ej.: instalación reservada para el 2 de dic." : "e.g. Install booked for Dec 2"}
-                  className="w-full text-base bg-muted border border-border rounded-xl px-3 py-2 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground" />
+                  className="desktop-entry-textarea w-full text-base bg-muted border border-border rounded-xl px-3 py-2 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground" />
               </div>
             )}
           </div>
@@ -637,7 +637,7 @@ export function TaskModal({ task, onClose, onSaved, defaultDraft = false }: Prop
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full sm:max-w-lg bg-card rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl z-10 flex flex-col h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
+      <div className="desktop-entry-dialog relative w-full sm:max-w-lg bg-card rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl z-10 flex flex-col h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
           <div className="flex items-center gap-2">
@@ -688,7 +688,7 @@ export function TaskModal({ task, onClose, onSaved, defaultDraft = false }: Prop
               onChange={e => setDescription(e.target.value)}
               placeholder={isL ? "Descripción / instrucciones…" : "Description / instructions…"}
               rows={3}
-              className="w-full text-sm bg-muted border border-border rounded-xl px-3 py-2.5 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground resize-none"
+              className="desktop-entry-textarea w-full text-sm bg-muted border border-border rounded-xl px-3 py-2.5 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground resize-none"
             />
           </div>
 

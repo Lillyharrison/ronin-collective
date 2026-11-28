@@ -95,7 +95,7 @@ export function CopyChecklistButton({ template, onCopied }: Props) {
       {open && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-6"
              onClick={() => setOpen(false)}>
-          <div className="bg-card w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col border border-border"
+          <div className="desktop-entry-dialog bg-card w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col border border-border"
                onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 px-4 py-3 border-b border-border flex-shrink-0">
               <Copy size={16} className="text-[hsl(var(--gold))]" />

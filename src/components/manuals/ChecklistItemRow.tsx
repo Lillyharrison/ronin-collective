@@ -225,7 +225,7 @@ export function ChecklistItemRow({ item, isCompleted, isAdmin, onToggle, onUpdat
                 onChange={e => setEditNotes(e.target.value)}
                 placeholder={t("subNotePlaceholder")}
                 rows={2}
-                className="w-full text-base sm:text-sm bg-muted/50 border border-border rounded px-2 py-1.5 outline-none focus:border-gold resize-none"
+                className="desktop-entry-textarea w-full text-base sm:text-sm bg-muted/50 border border-border rounded px-2 py-1.5 outline-none focus:border-gold resize-none"
               />
               <div className="flex gap-2">
                 <Button

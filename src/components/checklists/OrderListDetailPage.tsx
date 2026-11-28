@@ -337,7 +337,7 @@ function OrderListEditor({ template, currentIds, onClose, onSaved, onDeleted }: 
 
   return (
     <div className="fixed inset-0 z-50 bg-charcoal/70 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-background w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+      <div className="desktop-entry-dialog bg-background w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 border-b border-border">
           <h2 className="font-display text-lg">Edit order list</h2>
           <button onClick={onClose} className="w-11 h-11 flex items-center justify-center"><X size={18} /></button>

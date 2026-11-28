@@ -470,7 +470,7 @@ export function MaintenanceSection() {
   };
   const reportDialog = (
       <Dialog open={exportDialogOpen} onOpenChange={open => { if (!exportBusy && !baselineBusy) setExportDialogOpen(open); }}>
-        <DialogContent className="sm:max-w-md h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col min-w-0">
+        <DialogContent className="desktop-entry-dialog sm:max-w-md h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col min-w-0">
           <DialogHeader className="shrink-0 pr-6">
             <DialogTitle>{isL ? "Descargar informe de reparaciones" : "Download repairs report"}</DialogTitle>
             <DialogDescription className="break-words">

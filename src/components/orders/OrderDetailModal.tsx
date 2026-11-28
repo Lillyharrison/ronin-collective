@@ -120,7 +120,7 @@ export function OrderDetailModal({ order, onClose, onSaved }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-lg bg-card rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl z-10 flex flex-col h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
+      <div className="desktop-entry-dialog relative w-full sm:max-w-lg bg-card rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl z-10 flex flex-col h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -249,7 +249,7 @@ export function OrderDetailModal({ order, onClose, onSaved }: Props) {
                     onChange={e => setPackingList(e.target.value)}
                     placeholder={isL ? "Artículos incluidos…" : "Items included…"}
                     rows={2}
-                    className="w-full text-xs bg-muted border border-border rounded-lg px-2.5 py-2 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground resize-none"
+                    className="desktop-entry-textarea w-full text-xs bg-muted border border-border rounded-lg px-2.5 py-2 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground resize-none"
                   />
                 </div>
                 <div>
@@ -262,7 +262,7 @@ export function OrderDetailModal({ order, onClose, onSaved }: Props) {
                     onChange={e => setNotes(e.target.value)}
                     rows={2}
                     placeholder={isL ? "Instrucciones, etc…" : "Delivery instructions, etc…"}
-                    className="w-full text-xs bg-muted border border-border rounded-lg px-2.5 py-2 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground resize-none"
+                    className="desktop-entry-textarea w-full text-xs bg-muted border border-border rounded-lg px-2.5 py-2 outline-none focus:border-primary text-foreground placeholder:text-muted-foreground resize-none"
                   />
                 </div>
               </>

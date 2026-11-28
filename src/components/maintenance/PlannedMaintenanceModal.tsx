@@ -170,7 +170,7 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
 
   return (
     <Dialog open={open} onOpenChange={v => !v && onClose()}>
-      <DialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col p-0 gap-0 max-w-lg w-full">
+      <DialogContent className="desktop-entry-dialog h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col p-0 gap-0 max-w-lg w-full">
         <DialogHeader className="px-5 pt-5 pb-3 border-b border-border flex-shrink-0">
           <DialogTitle className="font-display text-lg">
             {initial ? "Edit Planned Maintenance" : "Add Planned Maintenance"}
@@ -187,7 +187,7 @@ export function PlannedMaintenanceModal({ open, onClose, onSave, initial, vendor
           {/* Description */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Description</Label>
-            <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Scope of work, notes…" rows={3} />
+            <Textarea className="desktop-entry-textarea" value={description} onChange={e => setDescription(e.target.value)} placeholder="Scope of work, notes…" rows={3} />
           </div>
 
           {/* Location */}

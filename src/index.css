@@ -256,3 +256,10 @@ html { font-size: calc(100% * var(--text-scale, 1)); }
 .text-\[0\.625rem\], [style*="font-size: 0.625rem"], [style*="font-size:0.625rem"] { font-size: 0.8125rem !important; }
 .text-\[0\.6875rem\], [style*="font-size: 0.6875rem"], [style*="font-size:0.6875rem"] { font-size: 0.8125rem !important; }
 .text-\[0\.75rem\], [style*="font-size: 0.75rem"], [style*="font-size:0.75rem"] { font-size: 0.8125rem !important; }
+
+/* Opt-in entry sizing only at Tailwind's lg breakpoint; smaller screens keep their existing rules. */
+@media (min-width: 1024px) {
+  .desktop-entry-dialog.desktop-entry-dialog { max-width: min(48rem, 100vw); }
+  .desktop-entry-dialog.desktop-entry-dialog, .desktop-entry-height.desktop-entry-height { max-height: 92dvh; }
+  .desktop-entry-textarea.desktop-entry-textarea { min-height: 12rem; }
+}
