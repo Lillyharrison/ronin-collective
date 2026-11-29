@@ -159,6 +159,22 @@ export function canIssue(
     !entries.some((e) => e.status === "pending" || !e.clock_out)
   );
 }
+/** Explicit current-month action; the server remains authoritative for every issue check. */
+export function canIssueEarly(period: string, entries: Entry[], adjustments: Adjustment[], basis: string, rate: number | null, active: boolean, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  return period <= today && monthEnd(period) >= today &&
+    (basis === "hourly" || basis === "daily") && rate !== null && !active &&
+    !entries.some(e => e.status === "pending" || !e.clock_out) &&
+    (entries.some(e => e.status === "approved" && !e.timesheet_id && e.visit_date <= today) ||
+      adjustments.some(a => !a.timesheet_id && (!a.occurred_on || a.occurred_on <= today)));
+}
+/** UTC issue date matches the database calendar date, independent of the viewer's zone. */
+export function earlyIssuedDate(sheet: Pick<Timesheet, "issued_at" | "period_end">) {
+  const instant = new Date(sheet.issued_at);
+  if (!Number.isFinite(instant.getTime()) || !sheet.period_end) return null;
+  const date = instant.toISOString().slice(0, 10);
+  return date < sheet.period_end ? date : null;
+}
 export function safeZone(zone?: string) {
   try {
     new Intl.DateTimeFormat("en", { timeZone: zone || "UTC" }).format();

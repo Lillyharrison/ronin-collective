@@ -28,6 +28,14 @@ const sheet = {
   address: "DO NOT EXPORT",
 } as unknown as Timesheet;
 describe("Lilly timesheet Excel", () => {
+  it("adds the early-issued date without changing snapshot rows or totals", async () => {
+    const early = { ...sheet, period_start: "2026-11-01", period_end: "2026-11-30", issued_at: "2026-11-29T12:27:00Z" };
+    const ws = buildWorkbook(early, "Name").getWorksheet("Time sheet");
+    expect(ws?.getCell("A9").value).toBe("Issued early on Nov 29, 2026");
+    expect(ws?.getCell("E7").value).toEqual({ formula: "SUBTOTAL(109,E4:E6)", result: 170 });
+    const normal = buildWorkbook({ ...early, issued_at: "2026-12-01T12:00:00Z" }, "Name").getWorksheet("Time sheet");
+    expect(normal?.getCell("A9").value).toBeNull();
+  });
   it("has exact headings, bold pattern and real dates", () => {
     const ws = buildWorkbook(sheet, "Profile name").getWorksheet("Time sheet");
     expect(ws?.getCell("A1").value).toBe("Mercy");

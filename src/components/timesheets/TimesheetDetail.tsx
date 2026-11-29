@@ -28,6 +28,8 @@ import {
 } from "./api";
 import {
   canIssue,
+  canIssueEarly,
+  earlyIssuedDate,
   flagLabel,
   payPreview,
   snapshotByEntry,
@@ -86,7 +88,7 @@ export function TimesheetDetail({
   const [showMissing, setShowMissing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [seed, setSeed] = useState<VisitSeed | null>(null);
-  const [confirm, setConfirm] = useState<"issue" | "reopen" | "paid" | null>(
+  const [confirm, setConfirm] = useState<"issue" | "early" | "reopen" | "paid" | null>(
     null,
   );
   const [why, setWhy] = useState("");
@@ -320,6 +322,14 @@ export function TimesheetDetail({
   });
   const visitCount = active && Array.isArray(active.lines) ? active.lines.filter(l => l.kind === "visit").length : displayedEntries.filter(e => e.status !== "not_worked").length;
   const issueAllowed = !payroll && canIssue(period, d.entries, rate, !!active) && (d.entries.some(e => e.status === "approved") || d.adjustments.some(a => !a.timesheet_id));
+  const earlyAllowed = canIssueEarly(period, d.entries, d.adjustments, basis, rate, !!active);
+  const today = new Date().toISOString().slice(0, 10);
+  const futureVisits = d.visits.filter(v => v.visit_date > today && v.visit_date <= monthEnd(period)).sort((a, b) => a.visit_date.localeCompare(b.visit_date) || a.property_name.localeCompare(b.property_name));
+  const issuedLabel = (s: Timesheet) => earlyIssuedDate(s) ? t("Issued early on", "Emitido antes el") : t("Issued", "Emitido");
+  const issuedDate = (s: Timesheet) => {
+    const date = earlyIssuedDate(s);
+    return date ? visitDate(date, es, true) : new Date(s.issued_at).toLocaleDateString(es ? "es" : "en-US");
+  };
   const status = active?.status === "paid" ? "paid" : active ? "issued" : reviewCount ? "review" : payroll ? "payroll" : "ready";
   const missing = d.visits.filter(
     (v) =>
@@ -371,7 +381,7 @@ export function TimesheetDetail({
         {payroll && <p className="text-sm text-muted-foreground">{t("Paid through TriNet. Hours are recorded for reference.", "Pagado por TriNet. Las horas se registran como referencia.")}</p>}
         {rateMissing && <p className="timesheet-warning"><Info size={16} className="shrink-0" />{t("No rate yet. Add it in the Contract tab.", "Aún sin tarifa. Añádela en la pestaña Contrato.")}</p>}
         {step.kind === "ready" && !payroll && <Button className="w-full min-h-12 font-medium" disabled={busy || !issueAllowed} onClick={() => setConfirm("issue")}>{t("Issue timesheet", "Emitir hoja de horas")}</Button>}
-        {step.kind === "unfinished" && <p className="text-sm text-muted-foreground">{t(`You can issue this after ${visitDate(monthEnd(period), es, true)}`, `Puedes emitirla después del ${visitDate(monthEnd(period), es, true)}`)}</p>}
+        {step.kind === "unfinished" && <div className="space-y-3"><p className="text-sm text-muted-foreground">{t(`You can issue this after ${visitDate(monthEnd(period), es, true)}`, `Puedes emitirla después del ${visitDate(monthEnd(period), es, true)}`)}</p>{earlyAllowed && <Button variant="outline" className="min-h-12" disabled={busy} onClick={() => setConfirm("early")}>{t("Issue early", "Emitir antes")}</Button>}</div>}
         {active && <>
           <div className="flex gap-2">
             <Button className="min-h-12 flex-1 font-medium gap-2" onClick={() => exportFile(active)}><Download size={18} />{t("Download Excel", "Descargar Excel")}</Button>
@@ -382,7 +392,7 @@ export function TimesheetDetail({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <p className="text-sm text-muted-foreground">{t("Issued", "Emitido")} {new Date(active.issued_at).toLocaleDateString(es ? "es" : "en-US")} {t("by", "por")} {issuerNames.data?.[active.issued_by || ""] || audit.data?.names[active.issued_by || ""] || "—"}, {t("version", "versión")} {active.version}</p>
+          <p className="text-sm text-muted-foreground">{issuedLabel(active)} {issuedDate(active)} {t("by", "por")} {issuerNames.data?.[active.issued_by || ""] || audit.data?.names[active.issued_by || ""] || "—"}, {t("version", "versión")} {active.version}</p>
         </>}
       </section>
       <section className="space-y-2" aria-label={t("Visits", "Visitas")}>
@@ -432,8 +442,8 @@ export function TimesheetDetail({
                   style: "currency",
                   currency: s.currency,
                 }).format(Number(s.total_amount))}{" "}
-                · {t("Issued", "Emitido")}{" "}
-                {new Date(s.issued_at).toLocaleDateString()} ·{" "}
+                · {issuedLabel(s)}{" "}
+                {issuedDate(s)} ·{" "}
                 {issuerNames.data?.[s.issued_by || ""] || "—"}
                 {s.paid_on && ` · ${t("Paid", "Pagado")} ${s.paid_on}`}
               </p>
@@ -514,16 +524,16 @@ export function TimesheetDetail({
         open={!!confirm}
         onOpenChange={(v) => !v && setConfirm(null)}
       >
-        <AlertDialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col">
+        <AlertDialogContent className={`h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col${confirm === "early" ? " desktop-entry-dialog" : ""}`}>
           <AlertDialogTitle>
-            {confirm === "issue"
+            {confirm === "early" ? t("Issue early?", "¿Emitir antes?") : confirm === "issue"
               ? t("Issue timesheet", "Emitir hoja de horas")
               : confirm === "paid"
                 ? t("Mark as paid", "Marcar pagado")
                 : t("Re-open timesheet", "Reabrir hoja de horas")}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {confirm === "issue"
+            {confirm === "early" ? t("This month is not over. The timesheet will cover visits up to today. If anything is added later this month, use Re-open to make a corrected version.", "Este mes no ha terminado. La hoja de horas cubrirá las visitas hasta hoy. Si se añade algo más este mes, usa Reabrir para crear una versión corregida.") : confirm === "issue"
               ? `${hours.toFixed(2)} h · ${money(total)}`
               : confirm === "reopen"
                 ? t(
@@ -532,7 +542,11 @@ export function TimesheetDetail({
                   )
                 : t("Choose the payment date.", "Elige la fecha de pago.")}
           </AlertDialogDescription>
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto min-w-0">
+            {confirm === "early" && <div className="space-y-3 text-sm">
+              <p className="font-medium">{t("Still rostered this month", "Aún programadas este mes")}</p>
+              {futureVisits.length ? <ul className="space-y-3">{futureVisits.map((v, i) => <li key={`${v.property_id}-${v.visit_date}-${i}`} className="break-words">{visitDate(v.visit_date, es)} · {v.property_name} · {rosterTime(v.start_time)} {t("to", "a")} {rosterTime(v.end_time)}</li>)}</ul> : <p>{t("Nothing more is rostered this month", "No hay más visitas programadas este mes")}</p>}
+            </div>}
             {confirm === "reopen" && (
               <Label>
                 {t("Reason (required)", "Motivo (obligatorio)")}
@@ -553,16 +567,18 @@ export function TimesheetDetail({
             <Button
               disabled={
                 busy ||
+                (confirm === "early" && !earlyAllowed) ||
                 (confirm === "reopen" && !why.trim()) ||
                 (confirm === "paid" && !paid)
               }
               onClick={async () => {
-                if (confirm === "issue") {
+                if (confirm === "issue" || confirm === "early") {
                   const ok = await mutate(async () => {
                     const id = await result<string>(
                       db.rpc("issue_timesheet", {
                         _staff_id: staff,
                         _period_start: period,
+                        ...(confirm === "early" ? { _early: true } : {}),
                       }),
                     );
                     const sheet = await sheetById(id);
@@ -587,7 +603,7 @@ export function TimesheetDetail({
                 }
               }}
             >
-              {t("Confirm", "Confirmar")}
+              {confirm === "early" ? t("Issue now", "Emitir ahora") : t("Confirm", "Confirmar")}
             </Button>
           </div>
         </AlertDialogContent>

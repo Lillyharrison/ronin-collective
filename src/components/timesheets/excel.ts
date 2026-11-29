@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { db, result } from "./api";
-import { monthName, type Timesheet } from "./logic";
+import { earlyIssuedDate, monthName, type Timesheet } from "./logic";
 export function fileName(t: Timesheet, name: string) {
   return `${(t.payee_name || name).replace(/[\\/:*?"<>|]/g, "")} timesheet ${t.period_start.slice(0, 7)}${t.version > 1 ? ` v${t.version}` : ""}.xlsx`;
 }
@@ -87,6 +87,13 @@ export function buildWorkbook(t: Timesheet, name: string) {
   ws.getCell(r + 1, 1).value = daily
     ? "Paid by the day: one full day's pay for each day worked. Hours are shown for reference."
     : `Hours rounded to the nearest ${t.rounding_minutes} minutes.`;
+  const earlyDate = earlyIssuedDate(t);
+  if (earlyDate) {
+    ws.mergeCells(r + 2, 1, r + 2, 6);
+    ws.getCell(r + 2, 1).value = `Issued early on ${new Date(`${earlyDate}T12:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`;
+    ws.getCell(r + 2, 1).font = { bold: true };
+    ws.getCell(r + 2, 1).alignment = { wrapText: true };
+  }
   return book;
 }
 function download(blob: Blob, name: string) {
