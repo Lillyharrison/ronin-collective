@@ -46,7 +46,7 @@ describe("month detail", () => {
     expect(screen.getAllByText("Same day")).toHaveLength(1);
   });
   it("payroll hides the amount and Issue button", () => {
-    show({ pay_basis: "payroll", currency: "USD" });
+    show({ pay_basis: "payroll", currency: "USD" }, [], entries.filter(e => e.status !== "not_worked"));
     expect(screen.getByText("TriNet payroll")).toBeInTheDocument();
     expect(screen.getByText("Paid through TriNet. Hours are recorded for reference.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Issue timesheet" })).not.toBeInTheDocument();

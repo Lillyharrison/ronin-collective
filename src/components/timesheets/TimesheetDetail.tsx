@@ -314,7 +314,11 @@ export function TimesheetDetail({
     active?.payee_name || d.settings?.payee_name || d.profile.full_name;
   const step = mainStep(d.entries, period, active?.status);
   const reviewCount = d.entries.filter(e => e.status === "pending" || (e.status !== "not_worked" && !(e.adj_out || e.clock_out))).length;
-  const visitCount = d.entries.filter(e => e.status !== "not_worked").length;
+  const displayedEntries = d.entries.map(e => {
+    const saved = snap?.[e.id];
+    return saved?.notWorked ? { ...e, status: "not_worked", visit_date: saved.date || e.visit_date, adj_reason: saved.notes || "", note: saved.notes || "", property: e.property && { ...e.property, name: saved.property || e.property.name } } : e;
+  });
+  const visitCount = active && Array.isArray(active.lines) ? active.lines.filter(l => l.kind === "visit").length : displayedEntries.filter(e => e.status !== "not_worked").length;
   const issueAllowed = !payroll && canIssue(period, d.entries, rate, !!active) && (d.entries.some(e => e.status === "approved") || d.adjustments.some(a => !a.timesheet_id));
   const status = active?.status === "paid" ? "paid" : active ? "issued" : reviewCount ? "review" : payroll ? "payroll" : "ready";
   const missing = d.visits.filter(
@@ -386,7 +390,7 @@ export function TimesheetDetail({
           <span className="text-xs font-medium">{t("VISITS", "VISITAS")}</span>
           <div className="timesheet-key text-xs text-muted-foreground"><span><i className="timesheet-dot timesheet-dot-green" />{t("All fine", "Todo bien")}</span><span><i className="timesheet-dot timesheet-dot-amber" />{t("Take a look", "Revisar")}</span><span><i className="timesheet-dot timesheet-dot-grey" />{t("Approved", "Aprobado")}</span></div>
         </div>
-        {d.entries.map(e => <VisitCard key={e.id} entry={e} issued={!!active || !!e.timesheet_id} rounding={rounding} es={es} hours={snap?.[e.id]?.hours} dayLabel={snap ? snap[e.id]?.label : basis === "daily" ? preview.labels[e.id] : undefined} onOpen={() => setSelectedVisit(e)} />)}
+        {displayedEntries.map(e => <VisitCard key={e.id} entry={e} issued={!!active || !!e.timesheet_id} rounding={rounding} es={es} zeroAmount={money(0)} hours={snap?.[e.id]?.hours} dayLabel={snap ? snap[e.id]?.label : basis === "daily" ? preview.labels[e.id] : undefined} onOpen={() => setSelectedVisit(e)} />)}
         {!d.entries.length && <p className="text-sm text-muted-foreground py-4">{t("No recorded visits", "Sin visitas registradas")}</p>}
       </section>
       <section className="space-y-2">
@@ -398,7 +402,7 @@ export function TimesheetDetail({
       </section>
       {missing.length > 0 && <section>
         <Button variant="ghost" className="timesheet-quiet-row w-full justify-between text-sm font-normal" aria-expanded={showMissing} onClick={() => setShowMissing(!showMissing)}><span className="flex items-center gap-2"><i className="timesheet-dot timesheet-dot-amber" />{t("Rostered, no sign-in", "Programadas, sin registro")} ({missing.length})</span>{showMissing ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</Button>
-        {showMissing && missing.map((v, i) => <div key={`${v.property_id}-${v.visit_date}-${i}`} className="border-b py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{visitDate(v.visit_date, es)} · {v.property_name} · {rosterTime(v.start_time)} – {rosterTime(v.end_time)}</span>{!active && <Button variant="outline" className="min-h-11" onClick={() => setSeed({ property_id: v.property_id, date: v.visit_date, start: v.start_time, end: v.end_time })}>{t("Add visit", "Añadir visita")}</Button>}</div>)}
+        {showMissing && missing.map((v, i) => <div key={`${v.property_id}-${v.visit_date}-${i}`} className="border-b py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="min-w-0 break-words">{visitDate(v.visit_date, es)} · {v.property_name} · {rosterTime(v.start_time)} {t("to", "a")} {rosterTime(v.end_time)}</span>{!active && <div className="flex flex-wrap gap-2"><Button variant="outline" className="min-h-11" onClick={() => setSeed({ property_id: v.property_id, date: v.visit_date, start: v.start_time, end: v.end_time })}>{t("Add visit", "Añadir visita")}</Button><Button variant="outline" className="min-h-11" onClick={() => setSeed({ property_id: v.property_id, date: v.visit_date, start: v.start_time, end: v.end_time, notWorked: true })}>{t("Didn't work", "No trabajó")}</Button></div>}</div>)}
       </section>}
       <section>
         <Button variant="ghost" className="timesheet-quiet-row w-full justify-between text-sm font-normal" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>{t("History and activity", "Historial y actividad")}{showHistory ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</Button>

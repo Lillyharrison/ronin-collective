@@ -56,12 +56,20 @@ export function buildWorkbook(t: Timesheet, name: string) {
       }
       ws.getCell(r, 6).value = line.notes || "";
       ws.getCell(r, 4).numFmt = accounting;
+    } else if (line.kind === "not_worked") {
+      ws.getCell(r, 1).numFmt = "ddd d mmm";
+      ws.getCell(r, 2).value = `${line.property || ""}${line.property ? ", " : ""}Not worked`;
+      ws.getCell(r, 3).value = 0;
+      ws.getCell(r, 3).numFmt = '0.00" h"';
+      ws.getCell(r, 5).value = 0;
+      ws.getCell(r, 6).value = line.notes || "";
+      ws.getRow(r).alignment = { wrapText: true, vertical: "top" };
     } else {
       ws.getCell(r, 2).value =
         `${line.kind === "expense" ? "Expense" : "Adjustment"}: ${line.description || ""}`;
       ws.getCell(r, 5).value = Number(line.amount);
     }
-    ws.getCell(r, 5).numFmt = accounting;
+    ws.getCell(r, 5).numFmt = line.kind === "not_worked" ? `"${symbol}"0.00` : accounting;
   });
   const last = t.lines.length + 3,
     r = last + 1;

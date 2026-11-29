@@ -1,5 +1,5 @@
 import { utcToWallTime, houseTimeZone } from "@/lib/calendarTime";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,7 @@ import {
   type Entry,
   type Property,
 } from "./logic";
+import { visitDate } from "./VisitCard";
 export type VisitSeed = {
   entry?: Entry;
   property_id?: string;
@@ -40,7 +41,7 @@ export function VisitEditor({
   properties: Property[];
   es: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: () => void | Promise<void>;
 }) {
   const e = seed.entry;
   const [property, setProperty] = useState(
@@ -61,16 +62,42 @@ export function VisitEditor({
   const [reason, setReason] = useState(e?.reason || "weekly_visit");
   const [note, setNote] = useState(e?.note || "");
   const [busy, setBusy] = useState(false);
+  const addedId = useRef<string | null>(null);
+  const saving = useRef(false);
   const t = (en: string, sp: string) => (es ? sp : en);
   async function save() {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     try {
       if (!why.trim())
         throw new Error(t("A reason is required", "El motivo es obligatorio"));
-      if (seed.notWorked && e) {
-        await result(
-          db.rpc("mark_time_entry_not_worked", { _id: e.id, _why: why }),
-        );
+      if (seed.notWorked) {
+        const explanation = why.trim();
+        if (!e && !addedId.current) {
+          const inside = localInstant(start, zone), outside = localInstant(end, zone);
+          if (!property || outside <= inside)
+            throw new Error(t("The roster needs valid house, start and end times", "El horario necesita casa, inicio y fin válidos"));
+          addedId.current = await result<string>(db.rpc("add_manual_time_entry", {
+            _staff: staff, _property: property, _in: inside, _out: outside,
+            _visit_reason: "weekly_visit", _note: explanation, _why: explanation,
+          }));
+        }
+        const id = e?.id || addedId.current;
+        if (!id) throw new Error(t("The visit could not be added", "No se pudo añadir la visita"));
+        try {
+          await result(db.rpc("mark_time_entry_not_worked", { _id: id, _why: explanation }));
+        } catch {
+          try {
+            await result(db.rpc("mark_time_entry_not_worked", { _id: id, _why: explanation }));
+          } catch (err) {
+            await onSaved();
+            throw new Error(t(
+              "The visit was added but not yet marked as not worked. Save again to retry marking this same visit.",
+              "La visita se añadió, pero aún no se marcó como no trabajada. Pulsa Guardar de nuevo para marcar la misma visita.",
+            ) + (err instanceof Error ? ` ${err.message}` : ""));
+          }
+        }
       } else {
         const inside = localInstant(start, zone),
           outside = localInstant(end, zone);
@@ -102,7 +129,7 @@ export function VisitEditor({
           ),
         );
       }
-      onSaved();
+      await onSaved();
       onClose();
     } catch (err) {
       toast.error(
@@ -111,12 +138,13 @@ export function VisitEditor({
           : t("Could not save visit", "No se pudo guardar"),
       );
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col">
+    <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent className="desktop-entry-dialog h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>
             {seed.notWorked
@@ -126,7 +154,8 @@ export function VisitEditor({
                 : t("Add visit", "Añadir visita")}
           </DialogTitle>
         </DialogHeader>
-        <div className="overflow-y-auto flex-1 space-y-4">
+        <div className="overflow-y-auto min-w-0 flex-1 space-y-4">
+          {seed.notWorked && <p className="break-words">{visitDate(e?.visit_date || seed.date || start.slice(0, 10), es)} · {properties.find(p => p.id === property)?.name || e?.property?.name}</p>}
           {!seed.notWorked && (
             <>
               <Label>
@@ -178,22 +207,23 @@ export function VisitEditor({
               <Label>
                 {t("Note", "Nota")}
                 <Textarea
+                  className="desktop-entry-textarea"
                   value={note}
                   onChange={(ev) => setNote(ev.target.value)}
                 />
               </Label>
             </>
           )}
-          <Label>
-            {t(
+          <Label htmlFor="visit-change-reason">
+            {seed.notWorked ? t("Why (required)", "Motivo (obligatorio)") : t(
               "Reason for this change (required)",
               "Motivo del cambio (obligatorio)",
             )}
-            <Textarea value={why} onChange={(ev) => setWhy(ev.target.value)} />
+            <Textarea id="visit-change-reason" required className="desktop-entry-textarea" value={why} onChange={(ev) => setWhy(ev.target.value)} />
           </Label>
         </div>
         <div className="pt-4 border-t flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={busy} onClick={onClose}>
             {t("Cancel", "Cancelar")}
           </Button>
           <Button

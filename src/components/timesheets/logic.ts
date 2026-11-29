@@ -44,6 +44,7 @@ export type SnapshotLine = {
   basis?: "hourly" | "daily";
   date: string | null;
   time_text?: string;
+  property?: string;
   hours?: number;
   rate?: number;
   amount: number;
@@ -208,6 +209,7 @@ export function rosterTime(value: string | null) {
   return value ? timeLabel(`2000-01-01T${value.slice(0, 5)}:00Z`, "UTC") : "—";
 }
 export function hoursFor(e: Entry, rounding = 15) {
+  if (e.status === "not_worked") return 0;
   if (e.rounded_hours != null) return Number(e.rounded_hours);
   const end = e.adj_out || e.clock_out;
   if (!end) return 0;
@@ -251,9 +253,14 @@ export function payPreview(entries: Entry[], basis: PayBasis, rate: number | nul
 }
 /** After issue: labels, hours and amounts come only from the snapshot lines. */
 export function snapshotByEntry(lines: SnapshotLine[] | null | undefined) {
-  const out: Record<string, { hours: number; amount: number; label?: DayLabel }> = {};
+  const out: Record<string, { hours: number; amount: number; label?: DayLabel; notWorked?: boolean; notes?: string; property?: string; date?: string | null }> = {};
   (Array.isArray(lines) ? lines : []).forEach((l) => {
-    if (l.kind !== "visit" || !l.entry_id) return;
+    if (!l.entry_id) return;
+    if (l.kind === "not_worked") {
+      out[l.entry_id] = { hours: 0, amount: 0, notWorked: true, notes: l.notes, property: l.property, date: l.date };
+      return;
+    }
+    if (l.kind !== "visit") return;
     out[l.entry_id] = { hours: Number(l.hours || 0), amount: Number(l.amount || 0), label: l.basis === "daily" ? (Number(l.amount) > 0 ? "full" : "same") : undefined };
   });
   return out;

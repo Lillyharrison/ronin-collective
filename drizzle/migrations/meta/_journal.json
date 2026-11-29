@@ -78,6 +78,13 @@
       "when": 1795814409465,
       "tag": "0010_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795947950199,
+      "tag": "0011_snapshot_not_worked_timesheet_lines",
+      "breakpoints": true
     }
   ]
 }

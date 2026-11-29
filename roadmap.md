@@ -162,3 +162,8 @@
 
 # Planned report wording and cover spans
 - [x] Combine consecutive planned cover rows, remove the planned legend, order property groups chronologically after Overdue, and rename completion/booking labels in English and Spanish. Twenty-three focused tests passed; sample PDF cover and property sections visually checked, including single-line span dates and fitted summary labels. Dialog and database unchanged.
+
+# Rostered days not worked
+- [x] Add bilingual missing-day action and required reason with existing add/mark RPCs, one mark retry, and created-ID reuse on partial failure.
+- [x] Change only issue_timesheet to append zero-pay not_worked lines; exact additive diff and unchanged grants verified. Existing approval, locking, empty-issue and payroll rules retained. Published readers tolerate the new kind but old Excel calls it Adjustment and omits the reason, so publish before new issuing/exporting.
+- [x] Update snapshot screen/Excel readers; 71 Timesheets tests passed. Database rollback tests passed for hourly (4h/$100), daily (4h/$200/1 day), payroll rejection and immutable/locked records; zero rows remain across all eight affected tables. Controlled-data phone/desktop/Spanish browser save and Excel flow checked without horizontal overflow or runtime errors. Real signed-in UI not exercised because requester has no app account.
