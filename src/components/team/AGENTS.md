@@ -1,0 +1,1 @@
+- Profile contact buttons read emails only via the team_contact_emails RPC, so emails stay out of profile feeds.

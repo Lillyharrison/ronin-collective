@@ -23,6 +23,7 @@ import {
   buildPermissionRows, isValidEmail,
   invalidateTimeSettings,
 } from "./memberAccess";
+import { MemberContactBar } from "./MemberContactBar";
 import { MemberAccessTab, MemberHomeTab, MemberHousesTab, memberStatusText } from "./MemberEditorTabs";
 import { cn } from "@/lib/utils";
 import { LoginEmailRow, canChangeLoginEmail } from "./LoginEmailRow";
@@ -390,6 +391,8 @@ export function MemberEditDrawer({ member, properties, isEN, canEdit, isMasterAd
           </div>
           <button onClick={onClose} aria-label={isEN ? "Close" : "Cerrar"} className="w-11 h-11 -mr-2 flex items-center justify-center text-cream/60 hover:text-cream shrink-0"><X size={20} /></button>
         </div>
+
+        {!isDraft && <MemberContactBar memberId={member.id} phone={member.phone} isEN={isEN} />}
 
         {/* Status line */}
         <p data-testid="member-status" className={cn("px-4 py-1.5 text-xs leading-snug border-b border-charcoal-light shrink-0",

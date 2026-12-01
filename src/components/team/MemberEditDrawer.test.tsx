@@ -17,6 +17,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissionsControl: () => ({ enter
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The login-email flow is exercised with its own query provider in LoginEmailRow.test.tsx.
 vi.mock("./LoginEmailRow", () => ({ LoginEmailRow: () => null, canChangeLoginEmail: () => false }));
+vi.mock("./MemberContactBar", () => ({ MemberContactBar: () => null }));
 
 import { MemberEditDrawer } from "./MemberEditDrawer";
 import { toast } from "sonner";

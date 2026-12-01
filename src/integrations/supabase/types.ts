@@ -3499,6 +3499,13 @@ export type Database = {
           title: string
         }[]
       }
+      team_contact_emails: {
+        Args: { _ids: string[] }
+        Returns: {
+          email: string
+          id: string
+        }[]
+      }
       timesheet_overview: {
         Args: { _period_start: string }
         Returns: {
