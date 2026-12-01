@@ -11,21 +11,24 @@ import { useNavigation } from "@/contexts/NavigationContext";
 import {
   UsersRound, Plus, Search, ChevronRight,
   X, Check, ChevronDown,
-  Eye, Pencil, Bell, Loader2, Zap, ShieldCheck,
+  Loader2, ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import {
-  ALL_SECTIONS, LEVEL_OPTIONS, DEPT_OPTIONS, LEVEL_COLORS, DEPT_COLORS, ROLE_MAP,
+  LEVEL_OPTIONS, DEPT_OPTIONS, LEVEL_COLORS, DEPT_COLORS, ROLE_MAP,
   type TeamMember, type Property, type Level, type Department, type AppRole,
-  type SectionPerm, type SectionPermissions, type AddUserForm,
+  type SectionPermissions, type AddUserForm,
 } from "@/components/team/teamConstants";
 import {
-  PropertyToggles, QuickActionToggles, FieldLabel,
+  FieldLabel,
 } from "@/components/team/teamSharedComponents";
 import { MemberEditDrawer } from "@/components/team/MemberEditDrawer";
-import { buildPermissionRows } from "@/components/team/memberAccess";
+import { allowedQuickActions, canHaveClock, isValidEmail, sectionsOn } from "@/components/team/memberAccess";
+import { buildAddMemberBody } from "@/components/team/addMember";
+import { MemberAccessTab, MemberHomeTab, MemberHousesTab, memberStatusText } from "@/components/team/MemberEditorTabs";
+import { toast } from "sonner";
 import { ArchiveMemberDialog, ArchivedMembersList, fetchArchivedMembers, type ArchivedMember } from "@/components/team/ArchiveMember";
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -46,9 +49,6 @@ export function MeetTeamSection() {
   const [search, setSearch] = useState("");
   const [filterLevel, setFilterLevel] = useState<Level | "all">("all");
   const [showAdd, setShowAdd] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [titleSuggestions, setTitleSuggestions] = useState<string[]>([]);
-  const [showTitleDropdown, setShowTitleDropdown] = useState(false);
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useLocalStorage<Record<string, boolean>>(
     "meet-team:collapsed-groups",
@@ -63,11 +63,6 @@ export function MeetTeamSection() {
   }
   useEffect(() => { if (canArchive) void loadArchived(); }, [canArchive]);
   const toggleGroup = (key: string) => setCollapsedGroups(prev => ({ ...prev, [key]: !prev[key] }));
-
-  const [form, setForm] = useState<AddUserForm>({
-    full_name: "", email: "", job_title: "", level: "",
-    department: "", role: "", start_date: "", birthday: "", notes: "",
-  });
 
   useEffect(() => {
     loadMembers();
@@ -138,58 +133,6 @@ export function MeetTeamSection() {
   async function loadProperties() {
     const { data } = await supabase.from("properties").select("id, name, is_primary");
     if (data) setProperties(sortProperties(data));
-  }
-
-  useEffect(() => {
-    if (!form.job_title) { setTitleSuggestions([]); return; }
-    setTitleSuggestions(
-      jobTitles.filter(t => t.toLowerCase().includes(form.job_title.toLowerCase())).slice(0, 6)
-    );
-  }, [form.job_title, jobTitles]);
-
-  function handleLevelChange(level: Level | "") {
-    setForm(f => ({
-      ...f,
-      level,
-      role: level ? ROLE_MAP[level] : "",
-      department: (level === "staff" || level === "manager") ? f.department : "",
-    }));
-  }
-
-  async function handleAddUser() {
-    if (!form.full_name || !form.email || !form.level || !form.role) return;
-    setSaving(true);
-    try {
-      const { error: inviteErr } = await supabase.functions.invoke("ronin-ai", {
-        body: {
-          action: "invite_user",
-          email: form.email,
-          full_name: form.full_name,
-          job_title: form.job_title,
-          level: form.level,
-          department: form.department || null,
-          role: form.role,
-          start_date: form.start_date || null,
-          birthday: form.birthday || null,
-          notes: form.notes || null,
-        },
-      });
-      if (inviteErr) throw inviteErr;
-      if (form.job_title && !jobTitles.includes(form.job_title)) {
-        await supabase.from("job_title_suggestions").insert({ title: form.job_title }).select();
-        setJobTitles(prev => [...prev, form.job_title].sort());
-      }
-      await loadMembers();
-      setShowAdd(false);
-      resetForm();
-    } catch (e) {
-      console.error(e);
-    }
-    setSaving(false);
-  }
-
-  function resetForm() {
-    setForm({ full_name: "", email: "", job_title: "", level: "", department: "", role: "", start_date: "", birthday: "", notes: "" });
   }
 
   const filtered = members.filter(m => {
@@ -381,8 +324,8 @@ export function MeetTeamSection() {
           isEN={isEN}
           jobTitles={jobTitles}
           properties={properties}
-          onClose={() => { setShowAdd(false); resetForm(); }}
-          onSaved={async () => { await loadMembers(); setShowAdd(false); resetForm(); }}
+          onClose={() => { setShowAdd(false); }}
+          onSaved={async () => { await loadMembers(); setShowAdd(false); }}
         />
       )}
 
@@ -409,14 +352,14 @@ export function MeetTeamSection() {
 }
 
 // ─── Add User Modal ────────────────────────────────────────────────────────────
-function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
+export function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
   isEN: boolean;
   jobTitles: string[];
   properties: Property[];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [tab, setTab] = useState<"details" | "access" | "quickactions">("details");
+  const [tab, setTab] = useState<"details" | "houses" | "access" | "home">("details");
   const [noLogin, setNoLogin] = useState(false);
   const [form, setForm] = useState<AddUserForm>({
     full_name: "", email: "", job_title: "", level: "",
@@ -446,91 +389,55 @@ function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
     // New people start with nothing: no access, alerts, houses or shortcuts.
   }
 
-  function togglePerm(sectionKey: string, field: "view" | "edit" | "notifications") {
-    setPerms(prev => ({
-      ...prev,
-      [sectionKey]: {
-        ...prev[sectionKey],
-        [field]: !prev[sectionKey]?.[field],
-        ...(field === "view" && prev[sectionKey]?.view ? { edit: false, notifications: false } : {}),
-      },
-    }));
-  }
+  const [houseSearch, setHouseSearch] = useState("");
+  const [openGroup, setOpenGroup] = useState<string | null>("core");
+  const [choosingShortcut, setChoosingShortcut] = useState(false);
+  const [confirmEmptyInvite, setConfirmEmptyInvite] = useState(false);
+  const invalidEmail = !noLogin && !!form.email.trim() && !isValidEmail(form.email);
+  const switchCount = sectionsOn(perms) + Object.values(perms).filter(p => p?.view && p.notifications).length
+    + (perms["staff-schedule"]?.view && perms["staff-schedule"]?.see_drafts ? 1 : 0);
+  useEffect(() => {
+    const allowed = new Set(allowedQuickActions(perms, false).map(a => a.key));
+    setQuickActions(prev => prev.every(k => allowed.has(k)) ? prev : prev.filter(k => allowed.has(k)));
+  }, [perms]);
 
-  function setScope(sectionKey: string, scope: "own" | "department" | "all") {
-    setPerms(prev => ({
-      ...prev,
-      [sectionKey]: { ...prev[sectionKey], scope },
-    }));
-  }
-
-  async function handleSubmit() {
-    if (!form.level || !form.role) return;
-    // isDraft = no email provided and not a no-login profile
-    const isDraft = !noLogin && !form.email;
+  async function handleSubmit(confirmed = false) {
+    if (!form.level || !form.role || saving || invalidEmail) return;
+    const inviting = !noLogin && !!form.email.trim();
+    if (inviting && !isValidEmail(form.email)) return;
+    if (inviting && !confirmed && switchCount === 0) { setConfirmEmptyInvite(true); return; }
+    setConfirmEmptyInvite(false);
     setSaving(true);
     try {
-      const finalPerms = perms;
-
-      if (noLogin || isDraft) {
-        // Create profile-only record via edge function (needs service role to bypass RLS)
-        const { error: fnErr } = await supabase.functions.invoke("ronin-ai", {
-          body: {
-            action: "create_profile_only",
-            full_name: form.full_name || null,
-            job_title: form.job_title || null,
-            phone: phone || null,
-            level: form.level,
-            department: form.department || null,
-            role: form.role,
-            start_date: form.start_date || null,
-            birthday: form.birthday || null,
-            notes: form.notes || null,
-            assigned_property_ids: assignedProps,
-            quick_actions: quickActions,
-            section_permissions_rows: buildPermissionRows(finalPerms).upserts,
-            is_draft: isDraft,
-          },
-        });
-        if (fnErr) throw fnErr;
-      } else {
-        await supabase.functions.invoke("ronin-ai", {
-          body: {
-            action: "invite_user",
-            email: form.email,
-            full_name: form.full_name || null,
-            job_title: form.job_title,
-            level: form.level,
-            department: form.department || null,
-            role: form.role,
-            start_date: form.start_date || null,
-            birthday: form.birthday || null,
-            notes: form.notes || null,
-            phone: phone || null,
-            assigned_property_ids: assignedProps,
-            quick_actions: quickActions,
-            section_permissions_rows: buildPermissionRows(finalPerms).upserts,
-          },
-        });
+      const { data, error } = await supabase.functions.invoke("ronin-ai", {
+        body: buildAddMemberBody(form, noLogin, phone, assignedProps, perms, quickActions),
+      });
+      let message = (data as { error?: string } | null)?.error;
+      if (error) {
+        try { message = (await (error as { context?: Response }).context?.json())?.error || message; } catch { /* use returned message */ }
+        throw new Error(message || error.message);
       }
-      onSaved();
-    } catch (e) { console.error(e); }
-    setSaving(false);
+      if (message) throw new Error(message);
+      await onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : (e as { message?: string })?.message || (isEN ? "Could not add this team member. Please try again." : "No se pudo añadir a esta persona. Inténtalo de nuevo."));
+    } finally { setSaving(false); }
   }
 
   const TABS = [
-    { key: "details",      label: isEN ? "Details" : "Detalles" },
-    { key: "access",       label: isEN ? "Access & Alerts" : "Acceso" },
-    { key: "quickactions", label: isEN ? "Quick Actions" : "Acciones" },
+    { key: "details", label: isEN ? "Details" : "Datos" },
+    { key: "houses", label: isEN ? "Houses" : "Casas" },
+    { key: "access", label: isEN ? "Access" : "Acceso" },
+    { key: "home", label: isEN ? "Home screen" : "Inicio" },
   ] as const;
 
   // Draft = no email and not no-login. Can always save as long as level+role are set.
-  const isDraft = !noLogin && !form.email;
-  const canSave = !!(form.level && form.role);
+  const isDraft = !noLogin && !form.email.trim();
+  const canSave = !!(form.level && form.role) && !invalidEmail;
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="desktop-entry-dialog bg-charcoal rounded-t-2xl sm:rounded-2xl w-full max-w-lg flex flex-col shadow-2xl border border-charcoal-light h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label={isEN ? "Add Team Member" : "Agregar Miembro"} className="desktop-entry-dialog bg-charcoal rounded-t-2xl sm:rounded-2xl w-full max-w-lg flex flex-col shadow-2xl border border-charcoal-light h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-charcoal-light shrink-0">
@@ -540,6 +447,8 @@ function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
           </div>
           <button onClick={onClose} className="text-cream/50 hover:text-cream"><X size={20} /></button>
         </div>
+
+        <p data-testid="member-status" className={`px-5 py-1.5 text-xs leading-snug border-b border-charcoal-light shrink-0 ${switchCount === 0 ? "bg-amber-500/10 text-amber-400" : "text-muted-foreground"}`}>{memberStatusText(isEN, assignedProps.length, switchCount)}</p>
 
         {/* No-login toggle */}
         <div className="px-5 py-3 border-b border-charcoal-light shrink-0">
@@ -556,17 +465,17 @@ function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-charcoal-light shrink-0">
+        <div role="tablist" className="grid grid-cols-4 border-b border-charcoal-light shrink-0">
           {TABS.map(t => (
-            <button key={t.key} onClick={() => setTab(t.key)}
-              className={`flex-1 py-3 text-[0.6875rem] font-semibold tracking-widest uppercase transition-colors ${tab === t.key ? "text-gold border-b-2 border-gold" : "text-muted-foreground hover:text-cream"}`}>
+            <Button variant="ghost" key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
+              className={`min-w-0 h-auto min-h-11 px-1 py-3 whitespace-normal text-[0.8125rem] font-semibold leading-tight transition-colors ${tab === t.key ? "text-gold border-b-2 border-gold" : "text-muted-foreground hover:text-cream"}`}>
               {t.label}
-            </button>
+            </Button>
           ))}
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           {tab === "details" && (
             <div className="px-5 py-4 space-y-4">
               <div>
@@ -576,8 +485,9 @@ function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
 
               {!noLogin && (
                 <div>
-                  <FieldLabel label={isEN ? "Email — required to send invite" : "Correo — necesario para invitar"} />
-                  <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="jane@example.com" className="bg-charcoal-light border-charcoal-light text-cream" />
+                  <FieldLabel label={isEN ? "Email - required to send invite" : "Correo - necesario para invitar"} />
+                  <Input aria-label={isEN ? "Email" : "Correo"} aria-invalid={invalidEmail} aria-describedby={invalidEmail ? "add-email-error" : undefined} type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="jane@example.com" className="bg-charcoal-light border-charcoal-light text-cream" />
+                  {invalidEmail && <p id="add-email-error" role="alert" className="mt-1 text-sm text-destructive">{isEN ? "Enter a valid email address before sending an invitation." : "Introduce un correo válido antes de enviar una invitación."}</p>}
                 </div>
               )}
 
@@ -635,11 +545,6 @@ function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
               )}
 
               <div>
-                <FieldLabel label={isEN ? "Assigned Properties" : "Propiedades Asignadas"} />
-                <PropertyToggles properties={properties} assignedProps={assignedProps} onChange={setAssignedProps} />
-              </div>
-
-              <div>
                 <FieldLabel label={isEN ? "Start Date" : "Fecha de Inicio"} />
                 <Input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} className="bg-charcoal-light border-charcoal-light text-cream" />
               </div>
@@ -661,131 +566,18 @@ function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
             </div>
           )}
 
-          {tab === "access" && (
-            <div className="px-5 py-4">
-              {Object.keys(perms).length === 0 && (
-                <div className="mb-4 p-3 bg-charcoal-light rounded-lg">
-                  <p className="text-muted-foreground text-xs">{isEN ? "New people start with nothing switched on. Turn on only what they need." : "Las personas nuevas empiezan sin nada activado. Activa solo lo que necesiten."}</p>
-                </div>
-              )}
-              {Object.keys(perms).length > 0 && (
-                <div className="mb-4 flex items-center justify-between">
-                  <p className="text-muted-foreground text-xs">{isEN ? "Toggle per-section access and notifications" : "Activa acceso y alertas por sección"}</p>
-                </div>
-              )}
+          {tab === "houses" && <MemberHousesTab {...{ isEN, properties, assignedProps, setAssignedProps, houseSearch, setHouseSearch }} canEdit />}
+          {tab === "access" && <MemberAccessTab {...{ isEN, perms, setPerms, openGroup, setOpenGroup }} canEdit clockAfterAdding={canHaveClock(form.role, form.level)} />}
+          {tab === "home" && <MemberHomeTab {...{ isEN, perms, quickActions, setQuickActions, choosingShortcut, setChoosingShortcut }} canEdit />}
 
-              {/* Column headers */}
-              <div className="flex items-center gap-1 mb-2 pr-1">
-                <div className="flex-1" />
-                <div className="w-10 flex flex-col items-center gap-0.5">
-                  <Eye size={12} className="text-blue-400" />
-                  <span className="text-[0.5rem] text-muted-foreground uppercase tracking-wider">{isEN ? "View" : "Ver"}</span>
-                </div>
-                <div className="w-10 flex flex-col items-center gap-0.5">
-                  <Pencil size={12} className="text-green-400" />
-                  <span className="text-[0.5rem] text-muted-foreground uppercase tracking-wider">{isEN ? "Edit" : "Editar"}</span>
-                </div>
-                <div className="w-10 flex flex-col items-center gap-0.5">
-                  <Bell size={12} className="text-gold" />
-                  <span className="text-[0.5rem] text-muted-foreground uppercase tracking-wider">{isEN ? "Alerts" : "Alertas"}</span>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                {ALL_SECTIONS.map((section, idx) => {
-                  const sp = perms[section.key] || { view: false, edit: false, notifications: false };
-                  const prevSection = ALL_SECTIONS[idx - 1];
-                  const showDashSubDivider = section.isDashboardSub && prevSection && !prevSection.isDashboardSub;
-                  const showCalSubDivider = section.isCalendarSub && prevSection && !prevSection.isCalendarSub;
-                  return (
-                    <div key={section.key}>
-                      {showDashSubDivider && (
-                        <div className="flex items-center gap-2 mt-1 mb-1">
-                          <div className="flex-1 h-px bg-charcoal-light" />
-                          <span className="text-[0.5625rem] uppercase tracking-widest text-gold/50 font-semibold">
-                            {isEN ? "Dashboard Features" : "Funciones del panel"}
-                          </span>
-                          <div className="flex-1 h-px bg-charcoal-light" />
-                        </div>
-                      )}
-                      {showCalSubDivider && (
-                        <div className="flex items-center gap-2 mt-3 mb-1.5">
-                          <div className="flex-1 h-px bg-charcoal-light" />
-                          <span className="text-[0.5625rem] uppercase tracking-widest text-blue-400/60 font-semibold">
-                            {isEN ? "Calendar Tabs" : "Pestañas del calendario"}
-                          </span>
-                          <div className="flex-1 h-px bg-charcoal-light" />
-                        </div>
-                      )}
-                      <div className={`flex flex-col gap-1 px-3 py-2 rounded-lg transition-colors ${sp.view ? "bg-charcoal-light" : "opacity-50"}`}>
-                        <div className="flex items-center gap-1">
-                          <span className="flex-1 text-cream text-xs font-medium">{isEN ? section.label : section.labelEs}</span>
-                          <div className="w-10 flex justify-center">
-                            <button onClick={() => togglePerm(section.key, "view")}
-                              className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${sp.view ? "bg-blue-400/20 border-blue-400/50 text-blue-400" : "border-charcoal-light text-transparent"}`}>
-                              <Check size={11} />
-                            </button>
-                          </div>
-                          <div className="w-10 flex justify-center">
-                            <button onClick={() => section.hasEdit && sp.view && togglePerm(section.key, "edit")}
-                              disabled={!section.hasEdit || !sp.view}
-                              className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${sp.edit ? "bg-green-400/20 border-green-400/50 text-green-400" : "border-charcoal-light text-transparent"} disabled:opacity-30`}>
-                              <Check size={11} />
-                            </button>
-                          </div>
-                          <div className="w-10 flex justify-center">
-                            <button onClick={() => sp.view && togglePerm(section.key, "notifications")}
-                              disabled={!sp.view}
-                              className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${sp.notifications ? "bg-gold/20 border-gold/50 text-gold" : "border-charcoal-light text-transparent"} disabled:opacity-30`}>
-                              <Check size={11} />
-                            </button>
-                          </div>
-                        </div>
-                        {section.hasScope && sp.view && (
-                          <div className="flex items-center gap-2 pl-2">
-                            <span className="text-[0.625rem] text-muted-foreground uppercase tracking-wider">{isEN ? "Visibility" : "Visibilidad"}</span>
-                            <select
-                              value={sp.scope ?? "own"}
-                              onChange={(e) => setScope(section.key, e.target.value as "own" | "department" | "all")}
-                              className="text-[0.6875rem] bg-charcoal border border-charcoal-light rounded px-1.5 py-0.5 text-cream focus:outline-none focus:border-gold/50"
-                            >
-                              <option value="own">{isEN ? "Own only" : "Solo propio"}</option>
-                              <option value="department">{isEN ? "Their department" : "Su departamento"}</option>
-                              <option value="all">{isEN ? "All staff" : "Todo el personal"}</option>
-                            </select>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {tab === "quickactions" && (
-            <div className="px-5 py-4">
-              <div className="mb-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Zap size={14} className="text-gold" />
-                  <p className="text-cream text-sm font-semibold">{isEN ? "Dashboard Shortcuts" : "Accesos del Panel"}</p>
-                </div>
-              </div>
-              <QuickActionToggles
-                isEN={isEN}
-                enabledKeys={quickActions}
-                onChange={setQuickActions}
-              />
-            </div>
-          )}
         </div>
 
         {/* Footer */}
         <div className="shrink-0 px-5 py-4 border-t border-charcoal-light flex gap-3">
-          <Button variant="outline" onClick={onClose} className="flex-1 border-charcoal-light text-cream hover:bg-charcoal-light">
+          <Button variant="outline" onClick={onClose} className="flex-1 bg-charcoal-light border-charcoal-light text-cream hover:bg-charcoal-light hover:text-cream">
             {isEN ? "Cancel" : "Cancelar"}
           </Button>
-          <Button onClick={handleSubmit} disabled={saving || !canSave}
+          <Button onClick={() => void handleSubmit()} disabled={saving || !canSave}
             className={`flex-1 font-semibold ${isDraft ? "bg-amber-500/80 hover:bg-amber-500 text-charcoal" : "bg-gold hover:bg-gold/90 text-charcoal"}`}>
             {saving
               ? <Loader2 size={16} className="animate-spin" />
@@ -797,6 +589,12 @@ function AddUserModal({ isEN, jobTitles, properties, onClose, onSaved }: {
           </Button>
         </div>
       </div>
+      {confirmEmptyInvite && <div className="fixed inset-0 z-[90] bg-background/80 flex items-center justify-center p-4">
+        <div role="alertdialog" aria-modal="true" aria-label={isEN ? "Send invitation?" : "¿Enviar invitación?"} className="w-full max-w-sm bg-charcoal border border-charcoal-light rounded-lg p-4 space-y-4">
+          <p className="text-cream text-sm">{isEN ? "This person will see nothing yet. Send invitation anyway?" : "Esta persona aún no verá nada. ¿Enviar invitación de todos modos?"}</p>
+          <div className="flex gap-2"><Button variant="outline" onClick={() => setConfirmEmptyInvite(false)}>{isEN ? "Cancel" : "Cancelar"}</Button><Button onClick={() => void handleSubmit(true)}>{isEN ? "Send" : "Enviar"}</Button></div>
+        </div>
+      </div>}
     </div>
   );
 }

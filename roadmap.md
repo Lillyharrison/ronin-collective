@@ -172,3 +172,8 @@
 - [x] Extend only issue_timesheet with explicit current-month early issuing and preserve the two-argument call via a false wrapper; both signatures retain SECURITY DEFINER, public search_path and identical EXECUTE grants.
 - [x] Add bilingual confirmation, future roster list and UTC issued-date screen/Excel notes; normal issuing payload and exports remain unchanged.
 - [x] 86 Timesheets tests passed. Rolled-back hourly/daily tests confirm early issue, future/past refusal, false/two-argument unfinished errors, pending/open/empty blocks, not-worked preservation, immutable snapshots, locks, duplicate refusal and re-open/re-issue. Zero test rows remain across nine tables. Controlled-data phone/desktop/Spanish confirmation, saved-readback and Excel downloads passed without overflow or runtime errors. Real signed-in UI remains unverified because requester has no matching app account. Database change is live; app changes require publishing.
+
+# Shared Add Team Member controls
+- [ ] Share Access, Houses and Home screen controls without changing the edit drawer; preserve empty defaults and save Add levels.
+- [ ] Fix Add email validation, error handling and Cancel contrast; remove unused parent form; run rule/editor/create tests and layout checks.
+- Roster creation omitted: existing create actions do not persist is_schedulable. Database and edge functions must remain unchanged.
