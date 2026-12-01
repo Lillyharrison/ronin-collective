@@ -6,7 +6,7 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  X, Check, Loader2, Mail, Archive, Trash2, MoreHorizontal, ChevronDown, Plus, KeyRound, Search,
+  X, Check, Loader2, Mail, Archive, Trash2, MoreHorizontal, KeyRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
