@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-const mocks=vi.hoisted(()=>({rpc:vi.fn(),created:vi.fn(),refresh:vi.fn(),search:'',canEdit:true}));
-vi.mock('@tanstack/react-query',()=>({useQuery:()=>({data:new Map([['soap',3]])}),useQueryClient:()=>({invalidateQueries:vi.fn()})}));
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),created:vi.fn(),refresh:vi.fn(),search:'',canEdit:true,library:new Map([['lib1',{id:'lib1',name:'Milk',image_url:'https://example.test/milk.jpg',notes:'Keep chilled',default_quantity:'1'}]])}));
+vi.mock('@tanstack/react-query',()=>({useQuery:({queryKey}:{queryKey:string[]})=>({data:queryKey[0]==='request-linked-library'?mocks.library:new Map([['soap',3]])}),useQueryClient:()=>({invalidateQueries:vi.fn()})}));
 vi.mock('@/contexts/LanguageContext',()=>({useLanguage:()=>({language:'en'})}));
 vi.mock('@/hooks/useScopedProperties',()=>({useScopedProperties:()=>({properties:[{id:'h',name:'Rockingham'},{id:'h2',name:'Moreno'}]})}));
-vi.mock('./RequesterOrders',()=>({RequestThumbnail:()=>null}));
+vi.mock('./RequesterOrders',()=>({RequestThumbnail:({row,library,onClick}:{row:{name:string;library_item_id:string};library:{id:string;image_url:string}[];onClick:()=>void})=>{const item=library.find(i=>i.id===row.library_item_id);return item?<button aria-label={row.name} onClick={onClick}><img src={item.image_url} alt={row.name}/></button>:null;}}));
+vi.mock('@/components/orders/library/LibraryItemDetailModal',()=>({LibraryItemDetailModal:({item,onClose}:{item:{name:string;notes:string}|null;onClose:()=>void})=>item?<div role="dialog" aria-label={item.name}>{item.notes}<button onClick={onClose}>Close details</button></div>:null}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mocks.rpc}}));
 vi.mock('./useHouseRequests',()=>({useHouseRequests:()=>({rows:[{id:'1',property_id:'h',name:'Soap',status:'requested',batch_id:'b1',created_by:'me',sent_at:'2026-11-13T10:00:00Z',urgent:false,quantity:'1',created_at:'2026-11-13T10:00:00Z'},{id:'2',property_id:'h',name:'Towels',status:'requested',batch_id:'b2',created_by:'me',sent_at:'2026-11-13T11:00:00Z',urgent:true,quantity:'2',created_at:'2026-11-13T11:00:00Z'},{id:'3',property_id:'h2',name:'Milk',library_item_id:'lib1',status:'requested',urgent:false,quantity:'1',created_at:'2026-11-13T11:00:00Z'}],names:new Map(),counts:{requested:3},refresh:mocks.refresh})}));
 vi.mock('react-router-dom',()=>({useLocation:()=>({search:mocks.search})}));
-vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canAdd:()=>true,canEdit:()=>mocks.canEdit})}));
+vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({userId:'me',canAdd:()=>true,canEdit:()=>mocks.canEdit})}));
 import { RequestsQueue } from './RequestsQueue';
 beforeEach(()=>{vi.clearAllMocks();mocks.canEdit=true;mocks.search='';mocks.rpc.mockResolvedValue({data:'new-order',error:null});});
 describe('PA queue',()=>{
+ it('opens the linked library entry without changing the order selection',()=>{render(<RequestsQueue/>);expect(screen.getByAltText('Milk').getAttribute('src')).toBe('https://example.test/milk.jpg');fireEvent.click(screen.getByRole('button',{name:'In library'}));expect(screen.getByRole('dialog',{name:'Milk'}).textContent).toContain('Keep chilled');expect(screen.getByLabelText('Select Milk').getAttribute('data-state')).toBe('unchecked');fireEvent.click(screen.getByRole('button',{name:'Close details'}));expect(screen.queryByRole('dialog')).toBeNull();expect(mocks.rpc).not.toHaveBeenCalled();});
+ it('opens the library image when the request has no separate photo',()=>{render(<RequestsQueue/>);fireEvent.click(screen.getByRole('button',{name:/^Milk$/}));expect(screen.getByAltText('Request photo').getAttribute('src')).toBe('https://example.test/milk.jpg');});
  it('notification batch opens and scrolls to its matching list',()=>{mocks.search='?view=requests&batch=b2';const scroll=vi.fn();Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{value:scroll,configurable:true});render(<RequestsQueue onCreated={mocks.created}/>);expect(scroll).toHaveBeenCalledWith({behavior:'smooth',block:'center'});delete (HTMLElement.prototype as {scrollIntoView?:unknown}).scrollIntoView;});
  it('select all in a list selects only that batch',()=>{render(<RequestsQueue onCreated={mocks.created}/>);fireEvent.click(screen.getAllByRole('button',{name:'Select all in this list'})[0]);expect(screen.getByLabelText('Select Towels').getAttribute('data-state')).toBe('checked');expect(screen.getByLabelText('Select Soap').getAttribute('data-state')).toBe('unchecked');expect(screen.getByRole('button',{name:'Mark 1 as ordered'})).toBeTruthy();});
 

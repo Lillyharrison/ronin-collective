@@ -19,17 +19,30 @@ import { useQuery } from '@tanstack/react-query';
 import { AddToLibrarySheet } from './AddToLibrarySheet';
 import { nameKey } from './addToLibrary';
 import { RetailerLinksView } from '@/components/orders/AmazonCartButton';
+import { LibraryItemDetailModal } from '@/components/orders/library/LibraryItemDetailModal';
+import type { OrderLibraryItem } from '@/hooks/useOrderLibrary';
 export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
-  const {canEdit}=usePermissions();
+  const {canEdit,userId}=usePermissions();
   const {language}=useLanguage(); const es=language==='es';const {properties}=useScopedProperties();
   const data=useHouseRequests(null,true);const [selected,setSelected]=useState<string[]>([]);
   const [confirm,setConfirm]=useState(false);const [delivery,setDelivery]=useState('');const [busy,setBusy]=useState(false);
   const [photo,setPhoto]=useState<string|null>(null);const [cancel,setCancel]=useState<HouseRequest|null>(null);
   const [addLib,setAddLib]=useState<HouseRequest|null>(null);
+  const [detailId,setDetailId]=useState<string|null>(null);
   const [ordering,setOrdering]=useState<string|null>(null);
   const repeats=useQuery({queryKey:['request-repeat-counts'],enabled:canEdit('orders'),queryFn:async()=>{const{data,error}=await supabase.rpc('request_repeat_counts' as never);if(error)throw error;return new Map(((data as {name_key:string;times:number}[]|null)??[]).map(r=>[r.name_key,r.times]));}});
-  const amazonIds=[...new Set(data.rows.filter(r=>selected.includes(r.id)&&r.library_item_id).map(r=>r.library_item_id as string))];
-  const amazonLib=useQuery({queryKey:['request-amazon-lib',amazonIds],enabled:amazonIds.length>0,queryFn:async()=>{const{data,error}=await supabase.from('order_library_items').select('id,asin,website_url,default_quantity').in('id',amazonIds).limit(amazonIds.length);if(error)throw error;return new Map((data??[]).map(r=>[r.id,r]));}});
+  const libraryIds=[...new Set(data.rows.map(r=>r.library_item_id).filter((id):id is string=>!!id))].sort();
+  const library=useQuery({queryKey:['request-linked-library',userId,libraryIds],enabled:!!userId&&canEdit('orders')&&libraryIds.length>0,queryFn:async()=>{
+    const items:OrderLibraryItem[]=[];
+    for(let from=0;from<libraryIds.length;from+=100){
+      const ids=libraryIds.slice(from,from+100);
+      const{data,error}=await supabase.from('order_library_items').select('id,name,category,image_url,website_url,asin,notes,default_quantity,size,purchase,status,substitutions_allowed,search_aliases,property_ids,created_by,created_at,updated_at').in('id',ids).limit(ids.length);
+      if(error)throw error;items.push(...((data??[]) as OrderLibraryItem[]));
+    }
+    return new Map(items.map(item=>[item.id,item]));
+  }});
+  const libraryItems=[...(library.data?.values()??[])];
+  const openLibrary=(id:string)=>{if(library.data?.has(id))setDetailId(id);else toast.error(es?'No se pudo cargar la entrada de la biblioteca. Vuelve a intentarlo.':'Could not load the library entry. Please try again.');};
   const location=useLocation(); const batch=new URLSearchParams(location.search).get('batch'); const [highlight,setHighlight]=useState<string|null>(null);
   const content=useContentTranslation(data.rows.flatMap(r=>[r.name === "Photo request" ? "" : r.name,r.notes??""]));
   const text=(s:string|null|undefined)=>content.text(photoRequestName(s??"",es));
@@ -56,13 +69,13 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
       <Button variant="ghost" className="min-h-11 h-auto whitespace-normal my-2" onClick={()=>setSelected(houseRows.every(r=>validSelected.includes(r.id))?[]:houseRows.map(r=>r.id))}>{es?'Seleccionar todo para esta casa':'Select all for this house'}</Button>
       <div className="space-y-5">{byBatch(houseRows).map(([batchId,batchRows])=><div key={batchId} id={`request-batch-${batchId}`} className={`min-w-0 p-2 border-l-2 ${highlight===batchId?'border-gold bg-gold/10':'border-border'}`}><h4 className="break-words">{data.names.get(batchRows[0].created_by??'') || (es?'Solicitante':'Requester')} · {new Date(batchRows[0].sent_at ?? batchRows[0].created_at).toLocaleString(es?'es-ES':'en-US',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})} · {itemCount(batchRows.length,es)}</h4><Button variant="ghost" className="min-h-11 h-auto whitespace-normal" onClick={()=>setSelected(s=>{const sameHouse=s.every(id=>rows.find(r=>r.id===id)?.property_id===h);const base=sameHouse?s:[];return batchRows.every(r=>base.includes(r.id))?base.filter(id=>!batchRows.some(r=>r.id===id)):[...new Set([...base,...batchRows.map(r=>r.id)])];})}>{es?'Seleccionar toda esta lista':'Select all in this list'}</Button><div className="space-y-3">{batchRows.map(r=><article key={r.id} className="bg-card border border-border rounded-lg p-3 min-w-0">
         <div className="flex items-start gap-2"><label className="min-h-11 min-w-11 flex items-center justify-center"><Checkbox aria-label={`${es?'Seleccionar':'Select'} ${text(r.name)}`} checked={validSelected.includes(r.id)} onCheckedChange={()=>setSelected(s=>toggleQueueSelection(s,r,rows))}/></label>
-        <RequestThumbnail row={r} library={[]} onClick={()=>setPhoto(r.photo_url)}/><div className="min-w-0 flex-1"><h4 className="break-words font-medium">{text(r.name)}</h4><p>× {r.quantity||'1'}</p>{r.urgent&&<span className="request-urgent">{es?'Urgente':'Urgent'}</span>}</div></div>
+        <RequestThumbnail row={r} library={libraryItems} onClick={()=>setPhoto(r.photo_url??library.data?.get(r.library_item_id??'')?.image_url??null)}/><div className="min-w-0 flex-1"><h4 className="break-words font-medium">{text(r.name)}</h4><p>× {r.quantity||'1'}</p>{r.urgent&&<span className="request-urgent">{es?'Urgente':'Urgent'}</span>}</div></div>
         {r.notes&&<p className="break-words mt-2">{text(r.notes)}</p>}<p className="text-muted-foreground text-sm mt-2 break-words">{data.names.get(r.created_by??'') || (es?'Solicitante':'Requester')} · {new Date(r.created_at).toLocaleString(es?'es-ES':'en-US',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</p>
-        <div className="flex flex-wrap items-center gap-2 mt-1">{r.library_item_id?<span className="rounded-full px-3 py-1 text-sm bg-green-600/15 text-green-700 dark:text-green-400">{es?'En la biblioteca':'In library'}</span>:<><Button variant="outline" className="min-h-11 h-auto whitespace-normal" onClick={()=>setAddLib(r)}>{es?'Añadir a la biblioteca':'Add to library'}</Button>{(repeats.data?.get(nameKey(r.name))??0)>=2&&<span className="rounded-full px-3 py-1 text-sm bg-muted text-muted-foreground">{es?`Pedido ${repeats.data?.get(nameKey(r.name))} veces`:`Asked ${repeats.data?.get(nameKey(r.name))} times`}</span>}</>}
+        <div className="flex flex-wrap items-center gap-2 mt-1">{r.library_item_id?<Button variant="outline" className="min-h-11 h-auto whitespace-normal" disabled={library.isLoading} onClick={()=>{if(r.library_item_id)openLibrary(r.library_item_id);}}>{es?'En la biblioteca':'In library'}</Button>:<><Button variant="outline" className="min-h-11 h-auto whitespace-normal" onClick={()=>setAddLib(r)}>{es?'Añadir a la biblioteca':'Add to library'}</Button>{(repeats.data?.get(nameKey(r.name))??0)>=2&&<span className="rounded-full px-3 py-1 text-sm bg-muted text-muted-foreground">{es?`Pedido ${repeats.data?.get(nameKey(r.name))} veces`:`Asked ${repeats.data?.get(nameKey(r.name))} times`}</span>}</>}
         <Button variant="outline" className="min-h-11 border-gold text-gold hover:bg-gold/10" disabled={busy} onClick={()=>orderOne(r)}>{ordering===r.id?(es?'Pidiendo…':'Ordering…'):(es?'Pedido':'Ordered')}</Button>
         <Button variant="ghost" className="min-h-11 text-destructive" onClick={()=>setCancel(r)}>{es?'Quitar':'Remove'}</Button></div>
       </article>)}</div></div>)}</div></section>;})}
-    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20 flex flex-col sm:flex-row gap-2"><RetailerLinksView requireLink className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 bg-card" lines={rows.filter(r=>validSelected.includes(r.id))} lib={amazonLib.data ?? new Map()}/><Button className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
+    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20 flex flex-col sm:flex-row gap-2"><RetailerLinksView requireLink className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 bg-card" lines={rows.filter(r=>validSelected.includes(r.id))} lib={library.data ?? new Map()}/><Button className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
     <Dialog open={confirm} onOpenChange={o=>{if(!busy)setConfirm(o);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</DialogTitle></DialogHeader>
       <div className="flex-1 min-h-0 overflow-y-auto space-y-3"><p className="text-muted-foreground">{properties.find(p=>p.id===rows.find(r=>validSelected.includes(r.id))?.property_id)?.name}</p>
       <ul className="space-y-1">{rows.filter(r=>validSelected.includes(r.id)).map(r=><li key={r.id} className="flex justify-between gap-3 min-w-0"><span className="break-words min-w-0">{text(r.name)}</span><span className="shrink-0">× {r.quantity||'1'}</span></li>)}</ul>
@@ -72,5 +85,6 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
     <Dialog open={!!photo} onOpenChange={o=>{if(!o)setPhoto(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'Foto':'Photo'}</DialogTitle></DialogHeader>{photo&&<img src={photo} alt={es?'Foto de la solicitud':'Request photo'} className="object-contain min-h-0 max-h-[70dvh]"/>}</DialogContent></Dialog>
     <Dialog open={!!cancel} onOpenChange={o=>{if(!o&&!busy)setCancel(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'¿Quitar la solicitud?':'Remove request?'}</DialogTitle></DialogHeader><p>{text(cancel?.name)}</p><Button variant="destructive" className="mt-auto min-h-14" disabled={busy} onClick={remove}>{es?'Quitar':'Remove'}</Button></DialogContent></Dialog>
     {addLib&&<AddToLibrarySheet row={addLib} es={es} houseName={properties.find(p=>p.id===addLib.property_id)?.name ?? (es?'Casa':'House')} onClose={()=>setAddLib(null)} onDone={()=>data.refresh()}/>}
+    <LibraryItemDetailModal item={library.data?.get(detailId??'')??null} onClose={()=>setDetailId(null)} canEdit={false}/>
   </div>;
 }

@@ -1,2 +1,3 @@
 - Orders always opens the tile home; only canEdit('orders') gates More (?more=1) and management controls, never role, matching can_edit_orders in the database.
 - Management Orders is one To order / Ordered / Arrived pipeline over shopping_list_items; orders rows are background records only, opened solely via ?order= deep links.
+- Request queue thumbnails, library details and retailer links share a user-keyed, ID-bounded library query and the existing LibraryItemDetailModal to avoid separate detail designs.

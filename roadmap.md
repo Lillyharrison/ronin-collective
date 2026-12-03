@@ -178,3 +178,7 @@
 - [x] Fix Add email validation, error handling and Cancel contrast; remove unused parent form. 68 focused tests passed; controlled-data 390px English/Spanish and 1280px desktop checks found no horizontal overflow. No database or edge-function changes.
 - [ ] Verify a real persisted create/readback: requesting user has no app account and temporary test-account creation failed. No real members created or invitations sent.
 - Roster creation omitted: existing create actions do not persist is_schedulable. Database and edge functions must remain unchanged.
+
+# Order request library images and details
+- [x] Show linked library images in the request queue and open the existing full entry from In library; frontend only, database unchanged.
+- [x] 51 request tests passed; signed-in real dish-soap request image and full library details verified at 1123px and 390px, with no horizontal overflow.
