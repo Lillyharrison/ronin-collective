@@ -22,6 +22,14 @@
     --gold-light:      42  60% 68%;   /* #D9BC78 */
     --gold-muted:      42  30% 40%;   /* #7A6A38 */
 
+    /* Fixed document palette: Excel ARGB values, independent of screen theme. */
+    --timesheet-document-ink: #1C1D20;
+    --timesheet-document-paper: #FFFFFF;
+    --timesheet-document-stripe: #F5F0E8;
+    --timesheet-document-gold: #C9A84C;
+    --timesheet-document-grid: #E8E1D5;
+    --timesheet-document-muted: #414450;
+
     /* Status Colors */
     --timesheet-issued: 210 75% 55%;
     --timesheet-review: 35 78% 41%;

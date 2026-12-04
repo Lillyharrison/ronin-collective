@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("./api", () => ({ db: {}, result: vi.fn() }));
 import { buildWorkbook, fileName } from "./excel";
 import type { Timesheet } from "./logic";
+import ExcelJS from "exceljs";
+import { formatWorkbook } from "./excelFormatting";
 const sheet = {
   payee_name: "Mercy",
   period_start: "2026-10-01",
@@ -28,6 +30,18 @@ const sheet = {
   address: "DO NOT EXPORT",
 } as unknown as Timesheet;
 describe("Lilly timesheet Excel", () => {
+  it("restyles a saved workbook repeatedly without changing its snapshot or formulas", async () => {
+    const original = buildWorkbook(sheet, "Name");
+    const saved = new ExcelJS.Workbook();
+    await saved.xlsx.load(await original.xlsx.writeBuffer());
+    const values = saved.getWorksheet("Time sheet")?.getSheetValues();
+    formatWorkbook(saved, sheet.lines.length);
+    formatWorkbook(saved, sheet.lines.length);
+    expect(saved.getWorksheet("Time sheet")?.getSheetValues()).toEqual(values);
+    const reloaded = new ExcelJS.Workbook();
+    await reloaded.xlsx.load(await saved.xlsx.writeBuffer());
+    expect(reloaded.getWorksheet("Time sheet")?.getCell("E7").value).toEqual({ formula: "SUBTOTAL(109,E4:E6)", result: 170 });
+  });
   it("adds the early-issued date without changing snapshot rows or totals", async () => {
     const early = { ...sheet, period_start: "2026-11-01", period_end: "2026-11-30", issued_at: "2026-11-29T12:27:00Z" };
     const ws = buildWorkbook(early, "Name").getWorksheet("Time sheet");
@@ -36,12 +50,10 @@ describe("Lilly timesheet Excel", () => {
     const normal = buildWorkbook({ ...early, issued_at: "2026-12-01T12:00:00Z" }, "Name").getWorksheet("Time sheet");
     expect(normal?.getCell("A9").value).toBeNull();
   });
-  it("has exact headings, bold pattern and real dates", () => {
+  it("preserves headings and real dates", () => {
     const ws = buildWorkbook(sheet, "Profile name").getWorksheet("Time sheet");
     expect(ws?.getCell("A1").value).toBe("Mercy");
     expect(ws?.getCell("A1").font.bold).toBe(true);
-    expect(ws?.getCell("A3").font.bold).toBe(false);
-    expect(ws?.getCell("B3").font.bold).toBe(true);
     expect(ws?.getCell("F3").value).toBe("Notes");
     expect(ws?.getCell("A4").value).toBeInstanceOf(Date);
     expect(ws?.getCell("A4").numFmt).toBe("mm-dd-yy");

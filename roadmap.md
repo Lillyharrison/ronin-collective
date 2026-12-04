@@ -182,3 +182,7 @@
 # Order request library images and details
 - [x] Show linked library images in the request queue and open the existing full entry from In library; frontend only, database unchanged.
 - [x] 51 request tests passed; signed-in real dish-soap request image and full library details verified at 1123px and 390px, with no horizontal overflow.
+
+# Branded timesheet downloads
+- [x] Apply Ronin document colours, table borders, readable spacing and A4 print layout to new and existing Excel downloads without changing figures or stored history.
+- [x] All 87 Timesheets tests passed; signed-in Mercy November Excel downloaded without click errors, printed page visually checked and four formulas recalculated with zero errors. Totals remained 15 hours/$750, including the zero-pay Not worked row. Database unchanged.

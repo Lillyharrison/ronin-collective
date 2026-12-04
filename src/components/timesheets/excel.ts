@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { db, result } from "./api";
 import { earlyIssuedDate, monthName, type Timesheet } from "./logic";
+import { formatWorkbook } from "./excelFormatting";
 export function fileName(t: Timesheet, name: string) {
   return `${(t.payee_name || name).replace(/[\\/:*?"<>|]/g, "")} timesheet ${t.period_start.slice(0, 7)}${t.version > 1 ? ` v${t.version}` : ""}.xlsx`;
 }
@@ -24,7 +25,7 @@ export function buildWorkbook(t: Timesheet, name: string) {
     monthName(t.period_start) +
     (daily ? `, ${days} ${days === 1 ? "day" : "days"}` : "") +
     (t.version > 1
-      ? ` — Corrected version ${t.version} (replaces version ${t.version - 1})`
+      ? ` - Corrected version ${t.version} (replaces version ${t.version - 1})`
       : "");
   ws.addRow([]);
   ["Date", "Time", "Hours", daily ? "Day rate" : "Per hour", "Amount", "Notes"].forEach((h, i) => {
@@ -94,7 +95,7 @@ export function buildWorkbook(t: Timesheet, name: string) {
     ws.getCell(r + 2, 1).font = { bold: true };
     ws.getCell(r + 2, 1).alignment = { wrapText: true };
   }
-  return book;
+  return formatWorkbook(book, t.lines.length);
 }
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -110,7 +111,11 @@ export async function downloadSheet(t: Timesheet, name: string) {
       .from("timesheets")
       .download(t.file_path);
     if (!error && data) {
-      download(data, fileName(t, name));
+      // Restyle the saved version locally; its immutable content and stored file stay intact.
+      const saved = new ExcelJS.Workbook();
+      await saved.xlsx.load(await data.arrayBuffer());
+      const buffer = await formatWorkbook(saved, t.lines.length).xlsx.writeBuffer();
+      download(new Blob([buffer as BlobPart], { type: data.type }), fileName(t, name));
       return true;
     }
   }
