@@ -4,3 +4,9 @@
 .request-urgent { color: hsl(var(--timesheet-review-text)); }
 .request-sheet { z-index: 100; background: hsl(var(--background)); }
 .request-sheet > button:last-child { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+
+/* Desktop compact "To order" rows: phone/tablet untouched. */
+@media (min-width: 1024px) {
+  .request-row-main img, .request-row-main button:has(img), .request-row-main > button { width: 3rem; height: 3rem; min-width: 3rem; }
+  .request-row-actions button { min-height: 2.25rem; height: 2.25rem; padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+}
