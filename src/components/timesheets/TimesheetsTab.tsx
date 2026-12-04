@@ -1,9 +1,12 @@
 import "./timesheets.css";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Settings, ArrowLeft, ChevronDown } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Settings, ArrowLeft, ChevronDown, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
+import { localDateKey } from "@/lib/calendarTime";
+import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useNavigation } from "@/contexts/NavigationContext";
@@ -26,6 +29,10 @@ export function TimesheetsTab() {
   const [period, setPeriod] = useState(previousPeriod);
   const [staff, setStaff] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const qc = useQueryClient();
+  const [payRow, setPayRow] = useState<Overview | null>(null);
+  const [paidDate, setPaidDate] = useState(() => localDateKey(new Date()));
+  const [payBusy, setPayBusy] = useState(false);
   const t = (a: string, b: string) => (es ? b : a);
   const allowed = isAdmin || isMasterAdmin;
   const target = useQuery({
@@ -72,6 +79,10 @@ export function TimesheetsTab() {
   }, [pendingTimesheetStaffId, target.data, setPendingTimesheetStaffId]);
   useEffect(() => {
     registerBackHandler(() => {
+      if (payRow) {
+        if (!payBusy) setPayRow(null);
+        return true;
+      }
       if (staff) {
         setStaff(null);
         return true;
@@ -83,7 +94,7 @@ export function TimesheetsTab() {
       return false;
     });
     return () => registerBackHandler(null);
-  }, [staff, settings, registerBackHandler]);
+  }, [staff, settings, payRow, payBusy, registerBackHandler]);
   const overview = useQuery({
     queryKey: ["timesheet-overview", userId, period],
     enabled: allowed,
@@ -145,11 +156,16 @@ export function TimesheetsTab() {
           )}
           <div className="space-y-2">
             {(ids.length === 0 || bases.isSuccess ? orderOverview(overview.data || [], bases.data) : []).map(row => (
-              <Button key={row.staff_id} variant="ghost" className="timesheet-person" onClick={() => setStaff(row.staff_id)}>
+              <div key={row.staff_id} className="timesheet-person-container">
+              <Button variant="ghost" className="timesheet-person timesheet-person-link" onClick={() => setStaff(row.staff_id)}>
                 <span className="min-w-0 flex-1 text-left break-words font-medium">{row.full_name}</span>
                 <span className="tabular-nums text-muted-foreground shrink-0">{Number(row.total_hours).toFixed(2)} h</span>
                 <StatusChip status={overviewStatus(row, bases.data?.[row.staff_id])} count={Math.max(row.attention_count, row.pending_count)} es={es} />
               </Button>
+              {row.timesheet_status === "issued" && row.timesheet_id && <Button variant="outline" className="min-h-11 gap-2 mx-3 mb-3 sm:my-0 sm:ml-0" onClick={() => { setPaidDate(localDateKey(new Date())); setPayRow(row); }}>
+                <Check size={16} className="shrink-0" />{t("Mark as paid", "Marcar pagado")}
+              </Button>}
+              </div>
             ))}
           </div>
           <Button variant="ghost" className="min-h-11 text-muted-foreground gap-2" onClick={() => { setSettings(true); setStaff(null); }}><Settings size={18} />{t("Settings", "Ajustes")}</Button>
@@ -160,6 +176,31 @@ export function TimesheetsTab() {
           )}
         </>
       )}
+      <AlertDialog open={!!payRow} onOpenChange={open => !open && !payBusy && setPayRow(null)}>
+        <AlertDialogContent className="desktop-entry-dialog h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col">
+          <AlertDialogTitle>{t("Mark as paid", "Marcar pagado")}</AlertDialogTitle>
+          <AlertDialogDescription className="break-words">{payRow?.full_name} · {t("Choose the payment date.", "Elige la fecha de pago.")}</AlertDialogDescription>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+            <Input type="date" aria-label={t("Paid date", "Fecha de pago")} value={paidDate} disabled={payBusy} onChange={e => setPaidDate(e.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2 shrink-0">
+            <Button variant="outline" disabled={payBusy} onClick={() => setPayRow(null)}>{t("Cancel", "Cancelar")}</Button>
+            <Button disabled={payBusy || !paidDate} onClick={async () => {
+              const id = payRow?.timesheet_id;
+              if (!id || payBusy || !paidDate) return;
+              setPayBusy(true);
+              try {
+                await result(db.rpc("mark_timesheet_paid", { _timesheet_id: id, _paid_on: paidDate }));
+                await Promise.all(["timesheet-overview", "timesheet-detail", "timesheet-history", "timesheet-audit"].map(key => qc.invalidateQueries({ queryKey: [key] })));
+                setPayRow(null);
+                toast.success(t("Marked as paid", "Marcado pagado"));
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : t("Could not save payment", "No se pudo guardar el pago"));
+              } finally { setPayBusy(false); }
+            }}>{payBusy ? <Loader2 size={16} className="animate-spin" /> : t("Confirm", "Confirmar")}</Button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

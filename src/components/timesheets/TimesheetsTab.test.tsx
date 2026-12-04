@@ -8,9 +8,11 @@ const m = vi.hoisted(() => ({
   query: vi.fn(),
   rpc: vi.fn(),
   rows: [] as Record<string, unknown>[],
+  language: "en",
+  failPay: false,
 }));
 vi.mock("@/contexts/LanguageContext", () => ({
-  useLanguage: () => ({ language: "en" }),
+  useLanguage: () => ({ language: m.language }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({
@@ -54,12 +56,17 @@ vi.mock("./api", () => ({
       };
       return q;
     },
-    rpc: () => {
-      m.rpc();
+    rpc: (name: string, args: unknown) => {
+      m.rpc(name, args);
+      if (name === "mark_timesheet_paid") {
+        if (m.failPay) return Promise.resolve({ data: null, error: { message: "Payment rejected" } });
+        m.rows = m.rows.map(row => row.timesheet_id === (args as { _timesheet_id: string })._timesheet_id ? { ...row, timesheet_status: "paid" } : row);
+        return Promise.resolve({ data: null, error: null });
+      }
       return Promise.resolve({ data: m.rows, error: null });
     },
   },
-  result: async (q: Promise<{ data: unknown }>) => (await q).data,
+  result: async (q: Promise<{ data: unknown; error?: { message: string } }>) => { const r = await q; if (r.error) throw new Error(r.error.message); return r.data; },
   allRows: vi.fn(),
 }));
 import { TimesheetsTab } from "./TimesheetsTab";
@@ -69,6 +76,47 @@ afterEach(() => {
   m.admin = true;
   m.pending = "mercy";
   m.rows = [];
+  m.language = "en";
+  m.failPay = false;
+});
+
+describe("quick payment marking", () => {
+  const issued = { staff_id: "mercy", full_name: "Mercy Riviera", timesheet_id: "nov-issued", timesheet_status: "issued", total_hours: 15, pending_count: 0, attention_count: 0 };
+  it("only offers payment marking for issued sheets with a saved ID", async () => {
+    m.pending = null;
+    m.rows = [issued, { ...issued, staff_id: "paid", timesheet_status: "paid" }, { ...issued, staff_id: "ready", timesheet_status: null }, { ...issued, staff_id: "no-id", timesheet_id: null }];
+    show();
+    expect(await screen.findAllByRole("button", { name: "Mark as paid" })).toHaveLength(1);
+  });
+  it("confirms the chosen date, refreshes to Paid and never opens the person", async () => {
+    m.pending = null; m.rows = [issued]; show();
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as paid" }));
+    expect(m.rpc).not.toHaveBeenCalledWith("mark_timesheet_paid", expect.anything());
+    fireEvent.change(screen.getByLabelText("Paid date"), { target: { value: "2026-12-04" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("mark_timesheet_paid", { _timesheet_id: "nov-issued", _paid_on: "2026-12-04" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(await screen.findByText("Paid")).toBeInTheDocument();
+    expect(screen.queryByText(/^mercy:\d/)).not.toBeInTheDocument();
+  });
+  it("keeps a failed payment open for retry", async () => {
+    m.pending = null; m.rows = [issued]; m.failPay = true; show();
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as paid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("mark_timesheet_paid", expect.anything()));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled());
+    m.failPay = false;
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+  it("cancels without recording payment in Spanish", async () => {
+    m.pending = null; m.rows = [issued]; m.language = "es"; show();
+    fireEvent.click(await screen.findByRole("button", { name: "Marcar pagado" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(m.rpc).not.toHaveBeenCalledWith("mark_timesheet_paid", expect.anything());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
 });
 const show = () =>
   render(
