@@ -39,6 +39,7 @@ import { Trash2, Upload, Loader2, Package, Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useScopedProperties } from "@/hooks/useScopedProperties";
+import { stockCountry } from "@/components/orders/requests/logic";
 import {
   useOrderLibrary,
   type OrderLibraryItem,
@@ -125,6 +126,13 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       setPropertyIds([]);
     }
   }, [item, open]);
+
+  // Houses the item can be flagged "not available in UK" for: every USA house the viewer can see.
+  const usHouseIds = properties.filter((p) => stockCountry(p.country) === "us").map((p) => p.id);
+  const usOnlySelected =
+    usHouseIds.length > 0 &&
+    propertyIds.length === usHouseIds.length &&
+    usHouseIds.every((id) => propertyIds.includes(id));
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -429,6 +437,22 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
                   {propertyIds.length === 0 && <Check className="h-3 w-3" />}
                   {isL ? "Todas las propiedades" : "All properties"}
                 </button>
+                {usHouseIds.length > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={usOnlySelected}
+                    onClick={() => setPropertyIds(usOnlySelected ? [] : usHouseIds)}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                      usOnlySelected
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-muted text-muted-foreground border-border hover:bg-accent",
+                    )}
+                  >
+                    {usOnlySelected && <Check className="h-3 w-3" />}
+                    {isL ? "No disponible en Reino Unido" : "Not available in UK"}
+                  </button>
+                )}
                 {properties.map((p) => {
                   const selected = propertyIds.includes(p.id);
                   return (

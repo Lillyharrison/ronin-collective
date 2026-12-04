@@ -6,6 +6,7 @@ export interface PropertyOption {
   id: string;
   name: string;
   is_primary?: boolean;
+  country?: string | null;
 }
 
 /**
@@ -33,7 +34,7 @@ export function useScopedProperties() {
   useEffect(() => {
     supabase
       .from("properties")
-      .select("id, name, is_primary")
+      .select("id, name, is_primary, country")
       .then(({ data }) => {
         setAllProperties(sortProperties((data ?? []) as PropertyOption[]));
         setLoading(false);

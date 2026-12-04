@@ -200,3 +200,7 @@
 # On the way heading wording
 - [x] Remove the "Being ordered" / "Se está pidiendo" heading branch; ordered items without a delivery date now read "Ordered {date}, delivery date not set" / "Pedido {fecha}, fecha de entrega sin definir", or just "Ordered" / "Pedido" with no order date. Delivery dates stay optional.
 - [x] 17 requester tests passed, including the three new heading checks in English and Spanish. Build OK. Database, layout and every other screen unchanged.
+
+## Library item pop-up: "Not available in UK" toggle
+- [x] One chip next to "All properties" ticks every USA house and unticks the rest; tapping again clears back to All properties.
+- [x] Selected only while the ticked houses are exactly all the USA houses; helper note, property_ids saving and visibility rule unchanged.
