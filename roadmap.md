@@ -196,3 +196,7 @@
 # Quick mark as paid
 - [x] Add issued-row payment shortcut with date confirmation, existing RPC and shared refresh; no database changes.
 - [x] 13 affected tests passed, including issued-only visibility, confirmation/readback, failed-save retry and Spanish cancellation. Controlled English desktop/Spanish phone flows refreshed to Paid without opening details or horizontal overflow. Real payment was not recorded; requester sign-in was unavailable. Build OK.
+
+# On the way heading wording
+- [x] Remove the "Being ordered" / "Se está pidiendo" heading branch; ordered items without a delivery date now read "Ordered {date}, delivery date not set" / "Pedido {fecha}, fecha de entrega sin definir", or just "Ordered" / "Pedido" with no order date. Delivery dates stay optional.
+- [x] 17 requester tests passed, including the three new heading checks in English and Spanish. Build OK. Database, layout and every other screen unchanged.
