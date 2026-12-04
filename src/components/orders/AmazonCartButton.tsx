@@ -14,15 +14,17 @@ interface View {
   /** Hide the button when no line has a link. */
   requireLink?: boolean;
   className?: string;
+  /** Country of the house the order is for; picks the UK link for United Kingdom. */
+  country?: string | null;
 }
 
 /** "Go to retailer": a plain per-item list of links to buy each item. */
-export function RetailerLinksView({ lines, lib, onMarkPlaced, requireLink, className }: View) {
+export function RetailerLinksView({ lines, lib, onMarkPlaced, requireLink, className, country }: View) {
   const { language } = useLanguage();
   const es = language === "es";
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
-  const items = lines.map(l => { const info = l.library_item_id ? lib.get(l.library_item_id) : undefined; return { name: l.name, quantity: l.quantity || info?.default_quantity || "1", url: retailerLink(info) }; });
+  const items = lines.map(l => { const info = l.library_item_id ? lib.get(l.library_item_id) : undefined; return { name: l.name, quantity: l.quantity || info?.default_quantity || "1", url: retailerLink(info, country) }; });
   if (!lines.length || (requireLink && !items.some(i => i.url))) return null;
   const go = es ? "Ir a la tienda" : "Go to retailer";
   return <>
@@ -46,15 +48,16 @@ export function RetailerLinksView({ lines, lib, onMarkPlaced, requireLink, class
 }
 
 /** Loads an order's submitted list and its library links. */
-export function AmazonCartButton({ orderId, onMarkPlaced }: { orderId: string; propertyId?: string | null; onMarkPlaced?: () => void }) {
+export function AmazonCartButton({ orderId, propertyId, onMarkPlaced }: { orderId: string; propertyId?: string | null; onMarkPlaced?: () => void }) {
   const { data } = useQuery({
-    queryKey: ["retailer-links", orderId],
+    queryKey: ["retailer-links", orderId, propertyId ?? null],
     queryFn: async () => {
       const { data: sub } = await supabase.from("order_list_submissions").select("lines").eq("order_id", orderId).limit(1).maybeSingle();
       const lines = ((sub?.lines as unknown as ListLine[]) ?? []).filter(l => l && l.name);
       const ids = [...new Set(lines.map(l => l.library_item_id).filter(Boolean) as string[])];
-      const { data: li } = ids.length ? await supabase.from("order_library_items").select("id, asin, website_url, default_quantity").in("id", ids).limit(500) : { data: [] };
-      return { lines, lib: new Map<string, LibInfo>(((li ?? []) as Array<LibInfo & { id: string }>).map(r => [r.id, r])) };
+      const { data: li } = ids.length ? await supabase.from("order_library_items").select("id, asin, website_url, uk_asin, uk_website_url, default_quantity").in("id", ids).limit(500) : { data: [] };
+      const { data: prop } = propertyId ? await supabase.from("properties").select("country").eq("id", propertyId).maybeSingle() : { data: null };
+      return { country: prop?.country ?? null, lines, lib: new Map<string, LibInfo>(((li ?? []) as Array<LibInfo & { id: string }>).map(r => [r.id, r])) };
     },
   });
   if (!data?.lines.length) return null;

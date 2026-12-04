@@ -36,7 +36,7 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
     const items:OrderLibraryItem[]=[];
     for(let from=0;from<libraryIds.length;from+=100){
       const ids=libraryIds.slice(from,from+100);
-      const{data,error}=await supabase.from('order_library_items').select('id,name,category,image_url,website_url,asin,notes,default_quantity,size,purchase,status,substitutions_allowed,search_aliases,property_ids,created_by,created_at,updated_at').in('id',ids).limit(ids.length);
+      const{data,error}=await supabase.from('order_library_items').select('id,name,category,image_url,website_url,asin,uk_website_url,uk_asin,notes,default_quantity,size,purchase,status,substitutions_allowed,search_aliases,property_ids,created_by,created_at,updated_at').in('id',ids).limit(ids.length);
       if(error)throw error;items.push(...((data??[]) as OrderLibraryItem[]));
     }
     return new Map(items.map(item=>[item.id,item]));
@@ -47,6 +47,8 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
   const content=useContentTranslation(data.rows.flatMap(r=>[r.name === "Photo request" ? "" : r.name,r.notes??""]));
   const text=(s:string|null|undefined)=>content.text(photoRequestName(s??"",es));
   const rows=urgentFirst(data.rows);const validSelected=selected.filter(id=>rows.some(r=>r.id===id));
+  const selectedHouse=rows.find(r=>validSelected.includes(r.id))?.property_id??null;
+  const selectedCountry=useQuery({queryKey:['property-country',selectedHouse],enabled:!!selectedHouse,staleTime:300_000,queryFn:async()=>{const{data}=await supabase.from('properties').select('country').eq('id',selectedHouse as string).maybeSingle();return (data?.country as string|null)??null;}});
   useEffect(()=>{if(!batch||!rows.some(r=>r.batch_id===batch))return;const el=document.getElementById(`request-batch-${batch}`);el?.scrollIntoView?.({behavior:'smooth',block:'center'});setHighlight(batch);const timer=setTimeout(()=>setHighlight(null),3500);return()=>clearTimeout(timer);},[batch,data.rows]);
   const groups=[...new Set(rows.map(r=>r.property_id))];
   const create=async()=>{if(busy)return;setBusy(true);try{
@@ -75,7 +77,7 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
         <Button variant="outline" className="min-h-11 border-gold text-gold hover:bg-gold/10" disabled={busy} onClick={()=>orderOne(r)}>{ordering===r.id?(es?'Pidiendo…':'Ordering…'):(es?'Pedido':'Ordered')}</Button>
         <Button variant="ghost" className="min-h-11 text-destructive" onClick={()=>setCancel(r)}>{es?'Quitar':'Remove'}</Button></div>
       </article>)}</div></div>)}</div></section>;})}
-    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20 flex flex-col sm:flex-row gap-2"><RetailerLinksView requireLink className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 bg-card" lines={rows.filter(r=>validSelected.includes(r.id))} lib={library.data ?? new Map()}/><Button className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
+    {validSelected.length>0&&<div className="fixed bottom-20 left-4 right-4 mx-auto max-w-xl z-20 flex flex-col sm:flex-row gap-2"><RetailerLinksView requireLink className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 bg-card" lines={rows.filter(r=>validSelected.includes(r.id))} lib={library.data ?? new Map()} country={selectedCountry.data ?? null}/><Button className="min-h-14 h-auto whitespace-normal w-full sm:flex-1 text-base" onClick={()=>setConfirm(true)}>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</Button></div>}
     <Dialog open={confirm} onOpenChange={o=>{if(!busy)setConfirm(o);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?`Marcar ${validSelected.length} como pedido`:`Mark ${validSelected.length} as ordered`}</DialogTitle></DialogHeader>
       <div className="flex-1 min-h-0 overflow-y-auto space-y-3"><p className="text-muted-foreground">{properties.find(p=>p.id===rows.find(r=>validSelected.includes(r.id))?.property_id)?.name}</p>
       <ul className="space-y-1">{rows.filter(r=>validSelected.includes(r.id)).map(r=><li key={r.id} className="flex justify-between gap-3 min-w-0"><span className="break-words min-w-0">{text(r.name)}</span><span className="shrink-0">× {r.quantity||'1'}</span></li>)}</ul>

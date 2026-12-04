@@ -44,10 +44,19 @@ export function resolveAmazon(item: { asin?: string | null; website_url?: string
 }
 
 export interface ListLine { library_item_id?: string | null; name: string; quantity?: string | null; photo_url?: string | null }
-export interface LibInfo { asin?: string | null; website_url?: string | null; default_quantity?: string | null }
+export interface LibInfo { asin?: string | null; website_url?: string | null; uk_asin?: string | null; uk_website_url?: string | null; default_quantity?: string | null }
+
+/** Link and code for a house's country: UK houses use the UK link/code when saved; everything else (or no UK value) uses the default/US one. */
+export function linkForCountry<T extends LibInfo>(info: T | null | undefined, country: string | null | undefined): T | null | undefined {
+  if (!info || typeof country !== "string" || country.trim() !== "United Kingdom") return info;
+  const url = info.uk_website_url?.trim(), code = info.uk_asin?.trim();
+  if (!url && !code) return info;
+  return { ...info, website_url: url || (code ? null : info.website_url), asin: code || (url ? null : info.asin) };
+}
 
 /** Link to buy an item: its saved website first (any retailer), else amazon.co.uk/dp/CODE for a code, else null. */
-export function retailerLink(info: LibInfo | null | undefined): string | null {
+export function retailerLink(info: LibInfo | null | undefined, country?: string | null): string | null {
+  info = linkForCountry(info, country);
   const url = info?.website_url?.trim();
   if (url) return /^https?:\/\//i.test(url) ? url : `https://${url}`;
   return isValidAsin(info?.asin) ? `https://${DEFAULT_SITE}/dp/${info!.asin}` : null;

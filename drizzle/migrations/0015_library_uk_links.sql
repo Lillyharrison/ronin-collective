@@ -1,0 +1,1 @@
+ALTER TABLE public.order_library_items ADD COLUMN IF NOT EXISTS uk_website_url text, ADD COLUMN IF NOT EXISTS uk_asin text;

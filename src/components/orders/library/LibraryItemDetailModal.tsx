@@ -143,6 +143,19 @@ export function LibraryItemDetailModal({ item, onClose, onEdit, canEdit }: Props
                 </a>
               </Field>
             )}
+            {item.uk_website_url && (
+              <Field label={isL ? "Enlace Reino Unido" : "UK link"}>
+                <a
+                  href={item.uk_website_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-sm text-accent underline underline-offset-2 break-all"
+                >
+                  <ExternalLink size={12} />
+                  {item.uk_website_url}
+                </a>
+              </Field>
+            )}
           </div>
 
           <div className="flex gap-2 pt-3 border-t border-border">

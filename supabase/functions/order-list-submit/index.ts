@@ -41,12 +41,12 @@ Deno.serve(async (req) => {
 
     const { data: lib } = await admin
       .from("order_library_items")
-      .select("id, name, size, website_url, image_url")
+      .select("id, name, size, website_url, uk_website_url, image_url")
       .in("id", lines.map((l) => l.library_item_id));
     const libMap = new Map((lib ?? []).map((l) => [l.id, l]));
 
     const { data: prop } = tpl.property_id
-      ? await admin.from("properties").select("name").eq("id", tpl.property_id).maybeSingle()
+      ? await admin.from("properties").select("name, country").eq("id", tpl.property_id).maybeSingle()
       : { data: null };
     const { data: sender } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
     const propName = prop?.name ?? "";
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
         library_item_id: l.library_item_id,
         name: li?.name ?? "Item",
         size: li?.size ?? null,
-        website_url: li?.website_url ?? null,
+        website_url: (prop?.country?.trim() === "United Kingdom" && li?.uk_website_url?.trim()) || li?.website_url || null,
         image_url: li?.image_url ?? null,
         quantity: l.quantity, comment: l.comment, photo_url: l.photo_url,
       };

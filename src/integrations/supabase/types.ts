@@ -1184,6 +1184,8 @@ export type Database = {
           size: string | null
           status: string
           substitutions_allowed: boolean
+          uk_asin: string | null
+          uk_website_url: string | null
           updated_at: string
           website_url: string | null
         }
@@ -1204,6 +1206,8 @@ export type Database = {
           size?: string | null
           status?: string
           substitutions_allowed?: boolean
+          uk_asin?: string | null
+          uk_website_url?: string | null
           updated_at?: string
           website_url?: string | null
         }
@@ -1223,6 +1227,8 @@ export type Database = {
           size?: string | null
           status?: string
           substitutions_allowed?: boolean
+          uk_asin?: string | null
+          uk_website_url?: string | null
           updated_at?: string
           website_url?: string | null
         }

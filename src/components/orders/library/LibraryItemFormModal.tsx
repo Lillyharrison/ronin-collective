@@ -72,6 +72,8 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [asin, setAsin] = useState("");
+  const [ukWebsiteUrl, setUkWebsiteUrl] = useState("");
+  const [ukAsin, setUkAsin] = useState("");
   const [site, setSite] = useState<AmazonChoice | null>(null);
   const [notes, setNotes] = useState("");
   const [defaultQty, setDefaultQty] = useState("");
@@ -95,6 +97,8 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       setImageUrl(item.image_url);
       setWebsiteUrl(item.website_url ?? "");
       setAsin(item.asin ?? "");
+      setUkWebsiteUrl(item.uk_website_url ?? "");
+      setUkAsin(item.uk_asin ?? "");
       setNotes(item.notes ?? "");
       setDefaultQty(item.default_quantity ?? "");
       setSize(item.size ?? "");
@@ -109,6 +113,8 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       setImageUrl(null);
       setWebsiteUrl("");
       setAsin("");
+      setUkWebsiteUrl("");
+      setUkAsin("");
       setNotes("");
       setDefaultQty("");
       setSize("");
@@ -132,6 +138,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
   const handleSave = async () => {
     if (saving || !name.trim()) return;
     if (asin.trim() && !isValidAsin(asin.trim())) return;
+    if (ukAsin.trim() && !isValidAsin(ukAsin.trim())) return;
     if (needSite) return;
     setSaving(true);
     const aliasArr = aliases
@@ -144,6 +151,8 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       image_url: imageUrl,
       website_url: websiteUrl.trim() || (isValidAsin(asin.trim()) && site ? amazonDpUrl(asin.trim(), site) : null),
       asin: asin.trim() || null,
+      uk_website_url: ukWebsiteUrl.trim() || (isValidAsin(ukAsin.trim()) ? amazonDpUrl(ukAsin.trim(), "uk") : null),
+      uk_asin: ukAsin.trim() || null,
       notes: notes.trim() || null,
       default_quantity: defaultQty.trim() || null,
       size: size.trim() || null,
@@ -293,7 +302,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
             </div>
 
             <div>
-              <Label className="text-xs">{isL ? "Enlace" : "Website / link"}</Label>
+              <Label className="text-xs">{isL ? "Enlace EE. UU." : "US link"}</Label>
               <Input
                 type="url"
                 value={websiteUrl}
@@ -307,7 +316,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
             </div>
 
             <div>
-              <Label className="text-xs" htmlFor="library-asin">{isL ? "Código de Amazon (ASIN)" : "Amazon code (ASIN)"}</Label>
+              <Label className="text-xs" htmlFor="library-asin">{isL ? "Código de Amazon EE. UU. (ASIN)" : "US Amazon code (ASIN)"}</Label>
               <Input
                 id="library-asin"
                 value={asin}
@@ -330,6 +339,36 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
                     ))}
                   </div>
                 </div>
+              )}
+            </div>
+
+            <div>
+              <Label className="text-xs" htmlFor="library-uk-link">{isL ? "Enlace Reino Unido" : "UK link"}</Label>
+              <Input
+                id="library-uk-link"
+                type="url"
+                value={ukWebsiteUrl}
+                onChange={(e) => {
+                  setUkWebsiteUrl(e.target.value);
+                  const parsed = parseAmazonUrl(e.target.value);
+                  if (parsed) setUkAsin(parsed.asin);
+                }}
+                placeholder={isL ? "Opcional, https://…" : "Optional, https://…"}
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs" htmlFor="library-uk-asin">{isL ? "Código de Amazon Reino Unido (ASIN)" : "UK Amazon code (ASIN)"}</Label>
+              <Input
+                id="library-uk-asin"
+                value={ukAsin}
+                onChange={(e) => setUkAsin(e.target.value.toUpperCase().replace(/\s/g, ""))}
+                placeholder={isL ? "Opcional, p. ej. B07XJ8C8F5" : "Optional, e.g. B07XJ8C8F5"}
+                maxLength={10}
+                aria-invalid={!!ukAsin && !isValidAsin(ukAsin)}
+              />
+              {!!ukAsin && !isValidAsin(ukAsin) && (
+                <p className="text-xs text-destructive mt-1">{isL ? "Debe tener 10 letras o números." : "Must be 10 letters or digits."}</p>
               )}
             </div>
 
@@ -373,8 +412,8 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
               </Label>
               <p className="text-[0.6875rem] text-muted-foreground">
                 {isL
-                  ? "Vacío = disponible en todas las propiedades."
-                  : "Leave empty to make this item available across all properties."}
+                  ? "Deja todas las casas sin marcar y todos podrán ver este artículo. Marca casas solo si este artículo es específico para ellas: quedará oculto en todas las casas que no marques."
+                  : "Leave all houses unticked and everyone can see this item. Only tick houses if this item is specific to them: it will then be hidden from every house you do not tick."}
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <button
@@ -449,7 +488,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
                 {isL ? "Cancelar" : "Cancel"}
               </Button>
-              <Button onClick={handleSave} disabled={saving || !name.trim() || (!!asin.trim() && !isValidAsin(asin.trim())) || needSite}>
+              <Button onClick={handleSave} disabled={saving || !name.trim() || (!!asin.trim() && !isValidAsin(asin.trim())) || (!!ukAsin.trim() && !isValidAsin(ukAsin.trim())) || needSite}>
                 {saving && <Loader2 size={14} className="mr-1.5 animate-spin" />}
                 {isL ? "Guardar" : "Save"}
               </Button>

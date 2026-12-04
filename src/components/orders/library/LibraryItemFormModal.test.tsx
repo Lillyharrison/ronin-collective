@@ -12,7 +12,7 @@ describe("library editor Amazon code", () => {
   it("fills from a pasted Amazon link, and validates hand edits", () => {
     render(<LibraryItemFormModal open item={null} onClose={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText("https://…"), { target: { value: "https://www.amazon.com/x/dp/B07XJ8C8F5?ref=a" } });
-    const asin = screen.getByLabelText("Amazon code (ASIN)") as HTMLInputElement;
+    const asin = screen.getByLabelText("US Amazon code (ASIN)") as HTMLInputElement;
     expect(asin.value).toBe("B07XJ8C8F5");
     fireEvent.change(asin, { target: { value: "abc" } });
     expect(asin.value).toBe("ABC");
@@ -20,7 +20,7 @@ describe("library editor Amazon code", () => {
   });
   it("bare code with no link asks UK or US", () => {
     render(<LibraryItemFormModal open item={null} onClose={() => {}} />);
-    fireEvent.change(screen.getByLabelText("Amazon code (ASIN)"), { target: { value: "B07XJ8C8F5" } });
+    fireEvent.change(screen.getByLabelText("US Amazon code (ASIN)"), { target: { value: "B07XJ8C8F5" } });
     expect(screen.getByText("Which Amazon? UK or US")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "UK (amazon.co.uk)" }));
     expect(screen.getByRole("radio", { name: "UK (amazon.co.uk)" }).getAttribute("aria-checked")).toBe("true");
@@ -42,7 +42,7 @@ describe("library editor Amazon code", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     const { id, created_by, created_at, updated_at, ...fields } = item;
-    expect(createItem).toHaveBeenCalledWith({ ...fields, name: "Different bags" });
+    expect(createItem).toHaveBeenCalledWith({ ...fields, name: "Different bags", uk_website_url: null, uk_asin: null });
     expect(updateItem).not.toHaveBeenCalled();
     expect(item.name).toBe("Trash bags");
   });

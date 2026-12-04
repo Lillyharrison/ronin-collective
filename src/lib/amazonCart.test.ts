@@ -38,3 +38,14 @@ describe("retailer links", () => {
   it("nothing saved gives no link", () => expect(retailerLink({ asin: null, website_url: null })).toBeNull());
   it("host drops www", () => expect(retailerHost("https://www.harrods.com/a/very/long/path")).toBe("harrods.com"));
 });
+
+import { linkForCountry as pickLink, retailerLink as buyLink } from "./amazonCart";
+describe("UK link by house country", () => {
+  const item = { website_url: "https://www.amazon.com/dp/B000000001", asin: "B000000001", uk_website_url: "https://www.amazon.co.uk/dp/B000000002", uk_asin: "B000000002" };
+  it("UK house uses the UK link and code", () => {
+    expect(buyLink(item, "United Kingdom")).toBe(item.uk_website_url);
+    expect(pickLink(item, "United Kingdom")?.asin).toBe("B000000002");
+  });
+  it("other houses use the existing link", () => expect(buyLink(item, "United States")).toBe(item.website_url));
+  it("UK house without a UK link falls back silently", () => expect(buyLink({ website_url: item.website_url, asin: item.asin }, "United Kingdom")).toBe(item.website_url));
+});

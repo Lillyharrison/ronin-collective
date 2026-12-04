@@ -21,6 +21,8 @@ export interface OrderLibraryItem {
   image_url: string | null;
   website_url: string | null;
   asin: string | null;
+  uk_website_url?: string | null;
+  uk_asin?: string | null;
   notes: string | null;
   default_quantity: string | null;
   size: string | null;
