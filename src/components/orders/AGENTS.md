@@ -3,3 +3,4 @@
 - Request queue thumbnails, library details and retailer links share a user-keyed, ID-bounded library query and the existing LibraryItemDetailModal to avoid separate detail designs.
 
 - Library UK links: purchase links/codes go through linkForCountry/retailerLink(info, country) in src/lib/amazonCart.ts; only properties.country = "United Kingdom" with a saved UK value switches, otherwise the default/US link is used silently.
+- Request Library grouping (UK stock / All houses / US stock) is pure librarySections in requests/logic.ts over already-visible items; it never filters visibility.

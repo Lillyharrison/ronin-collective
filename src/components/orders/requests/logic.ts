@@ -10,7 +10,7 @@ export interface HouseRequest {
 }
 export interface RequestLibraryItem {
   id: string; name: string; category: string; image_url: string | null; size: string | null;
-  default_quantity: string | null; notes?: string | null;
+  default_quantity: string | null; notes?: string | null; property_ids?: string[] | null;
 }
 export const managementView = (role: string | null) => ['admin', 'master_admin', 'manager'].includes(role ?? '');
 export const validRequest = (name: string, photo: unknown) => !!name.trim() || !!photo;
@@ -88,4 +88,26 @@ export async function compressRequestPhoto(file: File): Promise<Blob> {
     ctx.drawImage(image, 0, 0, size.width, size.height);
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Photo could not be prepared')), 'image/jpeg', 0.8));
   } finally { image.close(); }
+}
+
+export type StockCountry = 'uk' | 'us';
+export const stockCountry = (country: string | null | undefined): StockCountry | null => {
+  const c = String(country ?? '').trim();
+  return c === 'United Kingdom' ? 'uk' : c === 'USA' ? 'us' : null;
+};
+export interface LibrarySection<T> { key: 'uk' | 'us' | 'all'; title: string; items: T[] }
+/** Groups already-visible library items by the countries of their ticked houses. Null when the viewer's houses are all in one country (flat list). */
+export function librarySections<T extends { property_ids?: string[] | null }>(items: T[], countryOf: (houseId: string) => string | null | undefined, myHouseIds: string[], selectedHouseId: string | null | undefined, es: boolean): LibrarySection<T>[] | null {
+  const mine = new Set(myHouseIds.map(countryOf).map(stockCountry).filter(Boolean));
+  if (mine.size < 2) return null;
+  const groups: Record<'uk' | 'us' | 'all', T[]> = { uk: [], us: [], all: [] };
+  for (const i of items) {
+    const set = new Set((i.property_ids ?? []).map(countryOf).map(stockCountry).filter(Boolean));
+    groups[set.size === 1 ? [...set][0] as StockCountry : 'all'].push(i);
+  }
+  const selected = stockCountry(selectedHouseId ? countryOf(selectedHouseId) : null);
+  const order: Array<'uk' | 'us' | 'all'> = selected === 'us' ? ['us', 'all', 'uk'] : ['uk', 'all', 'us'];
+  const plane = selected === 'us' ? '' : es ? ' (Debe enviarse en el avión familiar)' : ' (Must be sent on family plane)';
+  const titles = { uk: es ? 'Existencias Reino Unido' : 'UK stock', us: (es ? 'Existencias EE. UU.' : 'US stock') + plane, all: es ? 'Todas las casas' : 'All houses' };
+  return order.filter(k => groups[k].length).map(k => ({ key: k, title: titles[k], items: groups[k] }));
 }

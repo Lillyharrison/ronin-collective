@@ -35,3 +35,16 @@ describe('house requests',()=>{
     expect(canvas.width).toBe(1600);expect(canvas.height).toBe(1200);expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function),'image/jpeg',0.8);expect(close).toHaveBeenCalled();spy.mockRestore();vi.unstubAllGlobals();
   });
 });
+
+import { librarySections } from './logic';
+describe('library stock sections', () => {
+  const c: Record<string, string> = { uk1: 'United Kingdom', uk2: 'United Kingdom', us1: 'USA' };
+  const items = [{ id: 'u', property_ids: ['uk1'] }, { id: 's', property_ids: ['us1'] }, { id: 'a', property_ids: [] }, { id: 'b', property_ids: ['uk2', 'us1'] }];
+  const run = (sel: string, mine = ['uk1', 'us1']) => librarySections(items, id => c[id], mine, sel, false);
+  it('UK house: UK, All, US with plane note; mixed items once in All', () => {
+    expect(run('uk1')!.map(s => [s.title, s.items.map(i => i.id)])).toEqual([['UK stock', ['u']], ['All houses', ['a', 'b']], ['US stock (Must be sent on family plane)', ['s']]]);
+  });
+  it('US house: US first without the note', () => expect(run('us1')!.map(s => s.title)).toEqual(['US stock', 'All houses', 'UK stock']));
+  it('one country only: flat list', () => expect(run('uk1', ['uk1', 'uk2'])).toBeNull());
+  it('empty sections hidden', () => expect(librarySections([items[0]], id => c[id], ['uk1', 'us1'], 'uk1', false)!.map(s => s.key)).toEqual(['uk']));
+});
