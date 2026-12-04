@@ -30,9 +30,11 @@ export type PayBasis = "hourly" | "daily" | "payroll" | "salaried";
 export type TimeSetting = {
   time_tracking: string; payee_name: string | null; hourly_rate: number | null; currency: string; rounding_minutes: number;
   pay_basis?: PayBasis | null; daily_rate?: number | null;
+  address?: string | null; social_security_number?: string | null;
 } | null;
 export type PayEdit = { pay_basis: PayBasis; hourly_rate: number | null; daily_rate: number | null; currency: string; payee_name: string | null; rounding_minutes: number };
-export type TimeSettingRow = { staff_id: string; time_tracking: string; pay_basis: PayBasis; hourly_rate: number | null; daily_rate: number | null; currency: string; payee_name: string | null; rounding_minutes: number };
+export type PaymentIdentity = { address: string | null; social_security_number: string | null };
+export type TimeSettingRow = { staff_id: string; time_tracking: string; pay_basis: PayBasis; hourly_rate: number | null; daily_rate: number | null; currency: string; payee_name: string | null; rounding_minutes: number } & Partial<PaymentIdentity>;
 
 export const PAY_DEFAULTS: PayEdit = { pay_basis: "hourly", hourly_rate: null, daily_rate: null, currency: "USD", payee_name: null, rounding_minutes: 15 };
 export const CURRENCIES = ["USD", "EUR", "GBP"];
@@ -61,16 +63,18 @@ function hasPayData(p: PayEdit) {
  * pay=null means the pay fields were not edited: existing values are preserved.
  * Returns null when nothing changes, or when there is no row and nothing worth storing.
  */
-export function timeSettingWrite(staffId: string, current: TimeSetting, clockOn: boolean, pay: PayEdit | null): TimeSettingRow | null {
+export function timeSettingWrite(staffId: string, current: TimeSetting, clockOn: boolean, pay: PayEdit | null, identity?: PaymentIdentity): TimeSettingRow | null {
   const base = payFromSetting(current);
   const chosen = pay ?? base;
   const nextPay = chosen.pay_basis === "salaried" ? { ...chosen, hourly_rate: null, daily_rate: null } : chosen;
   const tracking = nextPay.pay_basis === "salaried" ? "none" : clockOn ? "ronin" : (current?.time_tracking === "ronin" ? "none" : (current?.time_tracking ?? "none"));
-  if (!current && !clockOn && !hasPayData(nextPay)) return null;
-  const row: TimeSettingRow = { staff_id: staffId, time_tracking: tracking, ...nextPay, payee_name: nextPay.payee_name?.trim() || null };
+  const identityValues = identity === undefined ? {} : { address: identity.address?.trim() || null, social_security_number: identity.social_security_number?.trim() || null };
+  if (!current && !clockOn && !hasPayData(nextPay) && !identityValues.address && !identityValues.social_security_number) return null;
+  const row: TimeSettingRow = { staff_id: staffId, time_tracking: tracking, ...nextPay, payee_name: nextPay.payee_name?.trim() || null, ...identityValues };
   if (current) {
     const same = current.time_tracking === row.time_tracking && JSON.stringify(payFromSetting(current)) === JSON.stringify({ ...nextPay, payee_name: row.payee_name });
-    if (same) return null;
+    const sameIdentity = identity === undefined || (current.address ?? null) === row.address && (current.social_security_number ?? null) === row.social_security_number;
+    if (same && sameIdentity) return null;
   }
   return row;
 }

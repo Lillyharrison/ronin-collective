@@ -1,1 +1,2 @@
 - Profile contact buttons read emails only via the team_contact_emails RPC, so emails stay out of profile feeds.
+- Contract identity lives only in staff_time_settings and is read for admin editing or PDF export, never directory feeds; identity edits share the pay/clock upsert and omit untouched identity fields so other pay editors preserve them.

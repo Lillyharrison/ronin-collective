@@ -186,3 +186,9 @@
 # Branded timesheet downloads
 - [x] Apply Ronin document colours, table borders, readable spacing and A4 print layout to new and existing Excel downloads without changing figures or stored history.
 - [x] All 87 Timesheets tests passed; signed-in Mercy November Excel downloaded without click errors, printed page visually checked and four formulas recalculated with zero errors. Totals remained 15 hours/$750, including the zero-pay Not worked row. Database unchanged.
+
+# Payment-request PDF and contract identity
+- [x] Add approved optional address and Social Security fields in Contract; existing admin-write/self-read protection remains.
+- [x] Include the full Social Security number in the confidential PDF as explicitly requested; Excel stays unchanged.
+- [x] Add Ronin invoice-style PDF from issued snapshots, using the covered year/month and first/last staff initials; corrected versions retain the number and add the version to the filename.
+- [x] 143 focused tests passed; signed-in temporary staff address/number save survived reload and pulled through to English/Spanish PDFs, with no horizontal overflow on phone/desktop. Temporary profile removed. Real Mercy November PDF downloaded as 2026.11.MR.pdf, preserving 15 hours/$750 and zero-pay Not worked. PDF renders visually checked without clipping or overlap; build OK. Two optional columns added only, no functions/policies/triggers changed. Identity is current Contract data, pay is the immutable snapshot.

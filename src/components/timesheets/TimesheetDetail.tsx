@@ -47,6 +47,8 @@ import {
   type Entry,
 } from "./logic";
 import { downloadSheet } from "./excel";
+import { PaymentRequestDialog } from "./PaymentRequestDialog";
+import { paymentRequestNumber } from "./paymentRequest";
 import { VisitEditor, type VisitSeed } from "./VisitEditor";
 import { ChevronDown, ChevronRight, Download, Info, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -99,6 +101,7 @@ export function TimesheetDetail({
   const [amount, setAmount] = useState("");
   const [occurred, setOccurred] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pdfSheet, setPdfSheet] = useState<Timesheet | null>(null);
   const [auditLimit, setAuditLimit] = useState(50);
   const [historyLimit, setHistoryLimit] = useState(25);
   const q = useQuery({
@@ -369,6 +372,7 @@ export function TimesheetDetail({
     <div className="space-y-5 min-w-0">
       <header>
         <h2 className="font-display text-3xl font-medium break-words">{name}</h2>
+        {active && <p className="text-sm text-muted-foreground mt-1 break-words">{t("Payment request", "Solicitud de pago")}: {paymentRequestNumber(active.period_start || period, d.profile.full_name)}</p>}
         <p className="text-sm text-muted-foreground mt-1">{payroll ? t("Paid through TriNet payroll", "Pagado por nómina TriNet") : rate == null ? t(basis === "daily" ? "Day rate not set" : "Hourly rate not set", "Tarifa sin configurar") : basis === "daily" ? t(`Paid by the day, ${money(rate)} a day`, `Pago por día, ${money(rate)} por día`) : t(`Paid by timesheet, ${money(rate)} an hour`, `Pago por hoja de horas, ${money(rate)} por hora`)}</p>
       </header>
       <section className="timesheet-summary space-y-4" aria-label={t("Month summary", "Resumen del mes")}>
@@ -383,8 +387,9 @@ export function TimesheetDetail({
         {step.kind === "ready" && !payroll && <Button className="w-full min-h-12 font-medium" disabled={busy || !issueAllowed} onClick={() => setConfirm("issue")}>{t("Issue timesheet", "Emitir hoja de horas")}</Button>}
         {step.kind === "unfinished" && <div className="space-y-3"><p className="text-sm text-muted-foreground">{t(`You can issue this after ${visitDate(monthEnd(period), es, true)}`, `Puedes emitirla después del ${visitDate(monthEnd(period), es, true)}`)}</p>{earlyAllowed && <Button variant="outline" className="min-h-12" disabled={busy} onClick={() => setConfirm("early")}>{t("Issue early", "Emitir antes")}</Button>}</div>}
         {active && <>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button className="min-h-12 flex-1 font-medium gap-2" onClick={() => exportFile(active)}><Download size={18} />{t("Download Excel", "Descargar Excel")}</Button>
+            <Button variant="outline" className="min-h-12 flex-1 gap-2" onClick={() => setPdfSheet(active)}><Download size={18} className="shrink-0" />{t("Download PDF", "Descargar PDF")}</Button>
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Timesheet actions", "Acciones de la hoja")}><MoreHorizontal size={20} /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {active.status === "issued" && <DropdownMenuItem className="min-h-11" onSelect={() => setConfirm("paid")}>{t("Mark as paid", "Marcar pagado")}</DropdownMenuItem>}
@@ -448,9 +453,10 @@ export function TimesheetDetail({
                 {s.paid_on && ` · ${t("Paid", "Pagado")} ${s.paid_on}`}
               </p>
             </div>
-            <Button variant="outline" onClick={() => exportFile(s)}>
-              {t("Download", "Descargar")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => exportFile(s)}>{t("Download", "Descargar")}</Button>
+              <Button variant="outline" onClick={() => setPdfSheet(s)}>{t("Download PDF", "Descargar PDF")}</Button>
+            </div>
           </div>
         ))}
         {history.data?.length === historyLimit && (
@@ -489,6 +495,7 @@ export function TimesheetDetail({
       </section>
         </div>}
       </section>
+      {pdfSheet && <PaymentRequestDialog sheet={pdfSheet} fullName={d.profile.full_name} es={es} userId={userId} onClose={() => setPdfSheet(null)} />}
       {selectedVisit && (
         <Dialog open onOpenChange={v => !v && setSelectedVisit(null)}>
           <DialogContent aria-describedby={undefined} className="timesheet-detail-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col">

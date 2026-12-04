@@ -2262,6 +2262,7 @@ export type Database = {
       }
       staff_time_settings: {
         Row: {
+          address: string | null
           created_at: string
           currency: string
           daily_rate: number | null
@@ -2269,12 +2270,14 @@ export type Database = {
           pay_basis: string
           payee_name: string | null
           rounding_minutes: number
+          social_security_number: string | null
           staff_id: string
           time_tracking: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          address?: string | null
           created_at?: string
           currency?: string
           daily_rate?: number | null
@@ -2282,11 +2285,13 @@ export type Database = {
           pay_basis?: string
           payee_name?: string | null
           rounding_minutes?: number
+          social_security_number?: string | null
           staff_id: string
           time_tracking?: string
           updated_at?: string
         }
         Update: {
+          address?: string | null
           created_at?: string
           currency?: string
           daily_rate?: number | null
@@ -2294,6 +2299,7 @@ export type Database = {
           pay_basis?: string
           payee_name?: string | null
           rounding_minutes?: number
+          social_security_number?: string | null
           staff_id?: string
           time_tracking?: string
           updated_at?: string

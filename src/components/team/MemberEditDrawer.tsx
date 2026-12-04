@@ -6,10 +6,12 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  X, Check, Loader2, Mail, Archive, Trash2, MoreHorizontal, KeyRound,
+  X, Check, Loader2, Mail, Archive, Trash2, MoreHorizontal, KeyRound, Eye, EyeOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/contexts/AuthContext";
 import { Switch } from "@/components/ui/switch";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -115,13 +117,34 @@ export function MemberEditDrawer({ member, properties, isEN, canEdit, isMasterAd
   const isAdminRole = member.role === "admin" || resolvedRole === "admin" || resolvedRole === "master_admin";
   // Clock in and out on site — staff_time_settings, shared with Timesheets "Time and pay".
   const queryClient = useContext(QueryClientContext);
+  const { user } = useAuth();
   const [timeSetting, setTimeSetting] = useState<TimeSetting>(null);
   const [clockOn, setClockOn] = useState(false);
+  const [address, setAddress] = useState("");
+  const [socialSecurity, setSocialSecurity] = useState("");
+  const [identityEdited, setIdentityEdited] = useState(false);
+  const [identityLoading, setIdentityLoading] = useState(true);
+  const [identityError, setIdentityError] = useState(false);
+  const [showSocialSecurity, setShowSocialSecurity] = useState(false);
   useEffect(() => {
-    supabase.from("staff_time_settings").select("time_tracking, payee_name, hourly_rate, daily_rate, pay_basis, currency, rounding_minutes")
-      .eq("staff_id", member.id).maybeSingle()
-      .then(({ data }) => { const t = (data as TimeSetting) ?? null; setTimeSetting(t); setClockOn(t?.time_tracking === "ronin"); setPay(payFromSetting(t)); });
-  }, [member.id]);
+    let cancelled = false;
+    setIdentityLoading(true); setIdentityError(false);
+    const load = async () => {
+      const { data, error } = await supabase.from("staff_time_settings")
+        .select(canEdit ? "time_tracking,payee_name,hourly_rate,daily_rate,pay_basis,currency,rounding_minutes,address,social_security_number" : "time_tracking,payee_name,hourly_rate,daily_rate,pay_basis,currency,rounding_minutes")
+        .eq("staff_id", member.id).maybeSingle();
+      if (error) throw error;
+      return (data as unknown as TimeSetting) ?? null;
+    };
+    const promise = queryClient ? queryClient.fetchQuery({ queryKey: ["staff-time-setting", user?.id, member.id, canEdit], queryFn: load, staleTime: 0, gcTime: 0 }) : load();
+    promise.then(t => {
+      if (cancelled) return;
+      setTimeSetting(t); setClockOn(t?.time_tracking === "ronin"); setPay(payFromSetting(t));
+      setAddress(t?.address || ""); setSocialSecurity(t?.social_security_number || ""); setIdentityEdited(false);
+    }).catch(() => { if (!cancelled) setIdentityError(true); })
+      .finally(() => { if (!cancelled) setIdentityLoading(false); });
+    return () => { cancelled = true; };
+  }, [member.id, canEdit, queryClient, user?.id]);
   const [pay, setPay] = useState<PayEdit>(() => payFromSetting(null));
   const [payEdited, setPayEdited] = useState(false);
   const editPay = (patch: Partial<PayEdit>) => { setPayEdited(true); setPay(p => ({ ...p, ...patch })); };
@@ -132,12 +155,13 @@ export function MemberEditDrawer({ member, properties, isEN, canEdit, isMasterAd
   async function writeClockSetting(staffId: string) {
     if (!canHavePay) return;
     // ONE upsert: clock switch (time_tracking) + Contract tab pay fields, unedited values preserved.
-    const row = timeSettingWrite(staffId, timeSetting, showClock && clockOn, payEdited ? pay : null);
+    if (identityError) throw new Error(isEN ? "Could not load pay details. Close and try again before saving." : "No se pudieron cargar los datos de pago. Cierra y vuelve a intentarlo antes de guardar.");
+    const row = timeSettingWrite(staffId, timeSetting, showClock && clockOn, payEdited ? pay : null, identityEdited ? { address, social_security_number: socialSecurity } : undefined);
     if (!row) return;
     const { error } = await supabase.from("staff_time_settings").upsert(row as never, { onConflict: "staff_id" });
     if (error) throw error;
     const { staff_id: _id, ...saved } = row;
-    setTimeSetting(saved); setPayEdited(false);
+    setTimeSetting(previous => ({ ...previous, ...saved })); setPayEdited(false); setIdentityEdited(false);
     invalidateTimeSettings(queryClient);
   }
   const contractValues = () => ({
@@ -229,6 +253,7 @@ export function MemberEditDrawer({ member, properties, isEN, canEdit, isMasterAd
     if (!canEdit) return;
     setSaving(true);
     try {
+      if (canHavePay && identityError) throw new Error(isEN ? "Could not load pay details. Close and try again before saving." : "No se pudieron cargar los datos de pago. Cierra y vuelve a intentarlo antes de guardar.");
       if (isDraft) {
         const { error } = await supabase.functions.invoke("ronin-ai", { body: draftBody(false) });
         if (error) throw error;
@@ -534,6 +559,27 @@ export function MemberEditDrawer({ member, properties, isEN, canEdit, isMasterAd
                       <p className="col-span-full text-xs text-muted-foreground">{isEN ? "Each day they clock in and out is paid in full. Hours are still recorded." : "Cada día que fichan entrada y salida se paga completo. Las horas se siguen registrando."}</p>
                     )}
                   </div>
+                </section>
+              )}
+              {canHavePay && canEdit && (
+                <section aria-label={isEN ? "Payment request details" : "Datos de la solicitud de pago"} className="space-y-2">
+                  <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">{isEN ? "Payment request details" : "Datos de la solicitud de pago"}</p>
+                  {identityError && <p role="alert" className="text-sm text-destructive">{isEN ? "Could not load payment details. Close and try again." : "No se pudieron cargar los datos de pago. Cierra y vuelve a intentarlo."}</p>}
+                  <Field label={isEN ? "Address" : "Dirección"} wide>
+                    <Textarea value={address} autoComplete="off" maxLength={2000} rows={3} disabled={identityLoading || identityError || busy}
+                      onChange={e => { setAddress(e.target.value); setIdentityEdited(true); }} className={cn(inputCls, "h-auto min-h-20 resize-y")} />
+                  </Field>
+                  <Field label={isEN ? "Social Security number" : "Número de Seguridad Social"} wide>
+                    <div className="flex gap-2 min-w-0">
+                      <Input type={showSocialSecurity ? "text" : "password"} autoComplete="off" maxLength={40} value={socialSecurity}
+                        disabled={identityLoading || identityError || busy} onChange={e => { setSocialSecurity(e.target.value); setIdentityEdited(true); }} className={cn(inputCls, "flex-1 min-w-0")} />
+                      <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={() => setShowSocialSecurity(v => !v)}
+                        aria-label={showSocialSecurity ? (isEN ? "Hide Social Security number" : "Ocultar número de Seguridad Social") : (isEN ? "Show Social Security number" : "Mostrar número de Seguridad Social")}
+                        title={showSocialSecurity ? (isEN ? "Hide number" : "Ocultar número") : (isEN ? "Show number" : "Mostrar número")}>
+                        {showSocialSecurity ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </Button>
+                    </div>
+                  </Field>
                 </section>
               )}
               <section aria-label={isEN ? "Contract" : "Contrato"} className="space-y-2">
