@@ -7,14 +7,19 @@ vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canAdd:()=>mock.add}
 import { RequestEditSheet, RequestScreen } from './RequestForms';
 beforeEach(()=>{vi.clearAllMocks();mock.add=true;const q={eq:()=>q,select:()=>q,single:mock.single};mock.insert.mockReturnValue(q);mock.update.mockReturnValue(q);mock.single.mockResolvedValue({data:{id:'saved'},error:null});mock.rpc.mockResolvedValue({data:{sent:1},error:null});});
 describe('request forms',()=>{
-  it.each(['Take photo','Choose from photo library'])('saves a photo selected through %s using the existing request upload',async label=>{
+  it('saves a photo from the unified device picker using the existing request upload',async()=>{
     Object.defineProperty(URL,'createObjectURL',{configurable:true,value:vi.fn(()=> 'blob:request-preview')});
     Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:vi.fn()});
     const compressed=new Blob(['compressed'],{type:'image/jpeg'});
     mock.compress.mockResolvedValue(compressed);mock.upload.mockResolvedValue({error:null});
     render(<RequestScreen houseId="a" userId="me" es={false} onSent={mock.saved}/>);
     const file=new File(['photo'],'phone.jpg',{type:'image/jpeg'});
-    fireEvent.change(screen.getByLabelText(label),{target:{files:[file]}});
+    const picker = screen.getByLabelText('Add photo');
+    expect(picker).not.toHaveAttribute('capture');
+    const openPicker = vi.spyOn(picker, 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'Tap to add a photo' }));
+    expect(openPicker).toHaveBeenCalledOnce();
+    fireEvent.change(picker,{target:{files:[file]}});
     expect(await screen.findByRole('img',{name:'Request photo'})).toHaveAttribute('src','blob:request-preview');
     fireEvent.click(screen.getByRole('button',{name:'Add to my list'}));
     await waitFor(()=>expect(mock.saved).toHaveBeenCalledWith(false));

@@ -2,7 +2,7 @@ import {newRequestName,photoRequestName} from "@/lib/spanishDisplay";
 import { useContentTranslation, TranslationNotice } from "@/components/ContentTranslation";
 import './requests.css';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, Minus, Plus } from 'lucide-react';
+import { Camera, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,7 +30,6 @@ export function RequestScreen({ houseId, userId, es, onSent }: { houseId: string
   const [busy,setBusy] = useState(false); const [error,setError] = useState('');
   const pendingId = useRef<string|null>(null);
   const uploaded = useRef<{ file: File; url: string }|null>(null); const input = useRef<HTMLInputElement>(null);
-  const libraryInput = useRef<HTMLInputElement>(null);
   const selectPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = e.target.files?.[0];
     if (next) { setFile(next); setError(''); }
@@ -71,13 +70,11 @@ export function RequestScreen({ houseId, userId, es, onSent }: { houseId: string
   };
   if (!allowed) return null;
   return <div className="space-y-5 text-base">
-    <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" disabled={busy} aria-label={es ? 'Hacer una foto' : 'Take photo'} onChange={selectPhoto} />
-    <input ref={libraryInput} type="file" accept="image/*" className="hidden" disabled={busy} aria-label={es ? 'Elegir de la biblioteca de fotos' : 'Choose from photo library'} onChange={selectPhoto} />
-    <Button variant="outline" disabled={busy} className="w-full h-auto min-h-48 border-2 border-dashed border-gold/50 bg-gold/5 flex flex-col gap-3 py-5 whitespace-normal" onClick={() => input.current?.click()}>
-      {preview ? <img src={preview} alt={es ? 'Foto de la solicitud' : 'Request photo'} className="h-40 max-w-full object-contain rounded-lg" /> : <Camera className="!h-12 !w-12 text-gold" />}
-      {preview ? (es ? 'Repetir foto' : 'Retake') : (es ? 'Toca para hacer una foto' : 'Tap to take a photo')}
+    <input ref={input} type="file" accept="image/*" className="hidden" disabled={busy} aria-label={es ? 'Añadir foto' : 'Add photo'} onChange={selectPhoto} />
+    <Button type="button" variant="outline" disabled={busy} className="w-full h-auto min-h-40 rounded-xl border-2 border-dashed border-border bg-muted/30 hover:border-gold/40 hover:bg-gold/5 flex flex-col items-center justify-center gap-2 py-5 whitespace-normal text-muted-foreground" onClick={() => input.current?.click()}>
+      {preview ? <img src={preview} alt={es ? 'Foto de la solicitud' : 'Request photo'} className="h-40 max-w-full object-contain rounded-lg" /> : <Camera className="!h-7 !w-7 text-muted-foreground/50" />}
+      <span className="text-sm font-medium">{preview ? (es ? 'Cambiar foto' : 'Change photo') : (es ? 'Toca para añadir una foto' : 'Tap to add a photo')}</span>
     </Button>
-    <Button type="button" variant="outline" disabled={busy} className="w-full min-h-11 h-auto whitespace-normal" onClick={() => libraryInput.current?.click()}><ImagePlus className="shrink-0" />{es ? 'Elegir de la biblioteca de fotos' : 'Choose from photo library'}</Button>
     <label className="block space-y-2">{es ? '¿Qué es? (opcional)' : 'What is it? (optional)'}<Input className="h-12 text-base" value={name} disabled={busy} onChange={e=>setName(e.target.value)} /></label>
     <QuantityStepper value={quantity} onChange={setQuantity} es={es} />
     <label className="block space-y-2">{es ? 'Nota (opcional)' : 'Note (optional)'}<Textarea className="text-base" value={notes} disabled={busy} onChange={e=>setNotes(e.target.value)} /></label>
