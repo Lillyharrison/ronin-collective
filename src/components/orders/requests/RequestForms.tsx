@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import type { PropertyOption } from '@/hooks/useScopedProperties';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { usePermissions } from "@/hooks/usePermissions";
@@ -22,9 +25,12 @@ export function QuantityStepper({ value, onChange, es }: { value: number; onChan
 }
 const failure = (es: boolean) => es ? 'No se pudo guardar. Comprueba tu conexión y vuelve a intentarlo; tu solicitud sigue aquí.' : 'Could not save. Check your connection and try again; your request is still here.';
 
-export function RequestScreen({ houseId, userId, es, onSent }: { houseId: string; userId: string; es: boolean; onSent: (urgent: boolean) => void }) {
+export function RequestScreen({ properties, userId, es, onSent }: { properties: PropertyOption[]; userId: string; es: boolean; onSent: (urgent: boolean, houseId: string) => void }) {
   const { canAdd } = usePermissions();
   const allowed = canAdd('orders');
+  const [selectedHouseId, setSelectedHouseId] = useState(() => properties.length === 1 ? properties[0].id : '');
+  const houseId = properties.length === 1 ? properties[0].id : selectedHouseId;
+  const hasProperty = properties.some(p => p.id === houseId);
   const [name,setName] = useState(''); const [notes,setNotes] = useState(''); const [quantity,setQuantity] = useState(1);
   const [urgent,setUrgent] = useState(false); const [file,setFile] = useState<File|null>(null); const [preview,setPreview] = useState('');
   const [busy,setBusy] = useState(false); const [error,setError] = useState('');
@@ -37,7 +43,7 @@ export function RequestScreen({ houseId, userId, es, onSent }: { houseId: string
   };
   useEffect(() => { if (!file) { setPreview(''); return; } const url = URL.createObjectURL(file); setPreview(url); return () => URL.revokeObjectURL(url); }, [file]);
   const send = async () => {
-    if (!allowed || busy || !validRequest(name,file)) return;
+    if (!allowed || busy || !hasProperty || !validRequest(name,file)) return;
     setBusy(true); setError('');
     try {
       let photoUrl: string|null = null;
@@ -65,7 +71,7 @@ export function RequestScreen({ houseId, userId, es, onSent }: { houseId: string
         const {data,error: sendError} = await supabase.rpc('send_request_list',sendListArgs(houseId,[pendingId.current]));
         if (sendError || !data) throw sendError ?? new Error('Not sent');
       }
-      toast.success(urgent ? (es ? 'Enviado. La PA tiene tu solicitud.' : 'Sent. The PA has your request.') : (es ? 'Añadido a tu lista' : 'Added to your list')); onSent(urgent);
+      toast.success(urgent ? (es ? 'Enviado. La PA tiene tu solicitud.' : 'Sent. The PA has your request.') : (es ? 'Añadido a tu lista' : 'Added to your list')); onSent(urgent,houseId);
     } catch { setError(failure(es)); } finally { setBusy(false); }
   };
   if (!allowed) return null;
@@ -75,13 +81,22 @@ export function RequestScreen({ houseId, userId, es, onSent }: { houseId: string
       {preview ? <img src={preview} alt={es ? 'Foto de la solicitud' : 'Request photo'} className="h-40 max-w-full object-contain rounded-lg" /> : <Camera className="!h-7 !w-7 text-muted-foreground/50" />}
       <span className="text-sm font-medium">{preview ? (es ? 'Cambiar foto' : 'Change photo') : (es ? 'Toca para añadir una foto' : 'Tap to add a photo')}</span>
     </Button>
+    <div className="space-y-2">
+      <Label htmlFor="request-property" className="text-base">{es ? 'Propiedad' : 'Property'} <span className="text-destructive">*</span></Label>
+      <Select value={hasProperty ? houseId : ''} onValueChange={setSelectedHouseId} disabled={busy} required>
+        <SelectTrigger id="request-property" aria-required="true" className="h-auto min-h-12 w-full text-base [&>span]:whitespace-normal [&>span]:text-left [&>span]:break-words">
+          <SelectValue placeholder={es ? 'Seleccionar propiedad' : 'Select property'} />
+        </SelectTrigger>
+        <SelectContent>{properties.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
     <label className="block space-y-2">{es ? '¿Qué es? (opcional)' : 'What is it? (optional)'}<Input className="h-12 text-base" value={name} disabled={busy} onChange={e=>setName(e.target.value)} /></label>
     <QuantityStepper value={quantity} onChange={setQuantity} es={es} />
     <label className="block space-y-2">{es ? 'Nota (opcional)' : 'Note (optional)'}<Textarea className="text-base" value={notes} disabled={busy} onChange={e=>setNotes(e.target.value)} /></label>
     <label className="flex items-center justify-between min-h-14 gap-3 request-urgent"><span>{es ? 'Se necesita con urgencia' : 'Needed urgently'}</span><span className="flex min-h-11 items-center"><Switch checked={urgent} disabled={busy} onCheckedChange={setUrgent} className="data-[state=checked]:bg-status-progress" /></span></label>
     {!validRequest(name,file) && <p className="text-muted-foreground text-sm">{es ? 'Añade una foto o escribe qué necesitas.' : 'Add a photo or say what you need.'}</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
-    <Button className="w-full min-h-16 text-base" disabled={busy || !validRequest(name,file)} onClick={send}>{busy ? (es ? 'Guardando…' : 'Saving…') : error ? (es ? 'Reintentar' : 'Retry') : urgent ? (es ? 'Enviar ya' : 'Send now') : (es ? 'Añadir a mi lista' : 'Add to my list')}</Button>
+    <Button className="w-full min-h-16 text-base" disabled={busy || !hasProperty || !validRequest(name,file)} onClick={send}>{busy ? (es ? 'Guardando…' : 'Saving…') : error ? (es ? 'Reintentar' : 'Retry') : urgent ? (es ? 'Enviar ya' : 'Send now') : (es ? 'Añadir a mi lista' : 'Add to my list')}</Button>
   </div>;
 }
 

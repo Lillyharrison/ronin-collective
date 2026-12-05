@@ -14,6 +14,15 @@ const row=(id:string,creator='me',extra:any={})=>({id,property_id:'h',name:id===
 function mount(path='/orders'){return render(<MemoryRouter initialEntries={[path]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><RequesterOrders/></QueryClientProvider></MemoryRouter>);}
 beforeEach(()=>{vi.clearAllMocks();localStorage.clear();mocks.es=false;mocks.add=true;mocks.properties=[{id:'h',name:'Rockingham'}];mocks.rows=[row('1'),row('2','colleague')];mocks.rpc.mockResolvedValue({data:1,error:null});mocks.insert.mockReturnValue({select:()=>({single:mocks.single})});mocks.single.mockResolvedValue({data:{id:'new'},error:null});});
 describe('requester screens',()=>{
+  it('does not preselect a remembered house for a multi-property request',()=>{
+    mocks.properties.push({id:'h2',name:'Moreno'});
+    localStorage.setItem('request-house:me','h2');
+    mount('/orders?view=request&house=h2');
+    expect(screen.getByRole('combobox')).toHaveTextContent('Select property');
+    fireEvent.change(screen.getByLabelText('What is it? (optional)'),{target:{value:'Soap'}});
+    expect(screen.getByRole('button',{name:'Add to my list'})).toBeDisabled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
   it('confirm sends all drafts without ids and opens arrivals',async()=>{mocks.rpc.mockResolvedValue({data:{sent:1,batch_id:'b',urgent:false},error:null});mount('/orders?view=list');fireEvent.click(screen.getByRole('button',{name:'Send list (1)'}));expect(screen.getByRole('button',{name:'Keep editing'})).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Send'}));await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith('send_request_list',{_property_id:'h'}));await waitFor(()=>expect(screen.getByRole('heading',{name:'On the way'})).toBeTruthy());});
   it('failed send keeps list and offers retry',async()=>{mocks.rpc.mockResolvedValueOnce({data:null,error:{message:'offline'}});mount('/orders?view=list');fireEvent.click(screen.getByRole('button',{name:'Send list (1)'}));fireEvent.click(screen.getByRole('button',{name:'Send'}));await screen.findByRole('alert');expect(screen.getByRole('button',{name:'Retry'})).toBeTruthy();expect(screen.getByText('Soap × 2')).toBeTruthy();});
   it('empty list has no send action',()=>{mocks.rows=[];mount('/orders?view=list');expect(screen.getByText('Your list is empty. Use Request or Library to add things.')).toBeTruthy();expect(screen.queryByRole('button',{name:/Send list/})).toBeNull();});
