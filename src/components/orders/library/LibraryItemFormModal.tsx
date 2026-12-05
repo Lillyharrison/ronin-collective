@@ -4,7 +4,7 @@
  * Used by OrderLibraryTab for both "New" and "Edit" flows. Includes
  * a destructive Delete action when editing an existing item.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -44,7 +44,6 @@ import { Trash2, Upload, Loader2, Package, Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useScopedProperties } from "@/hooks/useScopedProperties";
-import { stockCountry } from "@/components/orders/requests/logic";
 import {
   useOrderLibrary,
   type OrderLibraryItem,
@@ -94,6 +93,9 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   const [subAllowed, setSubAllowed] = useState(false);
   const [aliases, setAliases] = useState("");
   const [propertyIds, setPropertyIds] = useState<string[]>([]);
+  const [notAvailableInUk, setNotAvailableInUk] = useState(false);
+  const [sendOnPlane, setSendOnPlane] = useState(false);
+  const previousHouses = useRef<string[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -102,6 +104,9 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   // Hydrate when item changes
   useEffect(() => {
     setDuplicating(false);
+    previousHouses.current = null;
+    setNotAvailableInUk(item?.not_available_in_uk ?? false);
+    setSendOnPlane(item?.not_available_in_uk ? item.send_on_plane ?? false : false);
     if (item) {
       setName(item.name);
       setCategory(item.category);
@@ -175,12 +180,31 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
     if (ok) onClose();
   };
 
-  // Houses the item can be flagged "not available in UK" for: every USA house the viewer can see.
-  const usHouseIds = properties.filter((p) => stockCountry(p.country) === "us").map((p) => p.id);
-  const usOnlySelected =
-    usHouseIds.length > 0 &&
-    propertyIds.length === usHouseIds.length &&
-    usHouseIds.every((id) => propertyIds.includes(id));
+  const usHouseIds = properties.filter(p => p.country === "USA").map(p => p.id);
+  const usInScope = propertyIds.length === 0 || properties.some(p => p.country === "USA" && propertyIds.includes(p.id));
+  const ukInScope = propertyIds.length === 0 || properties.some(p => p.country === "United Kingdom" && propertyIds.includes(p.id));
+  // Keep the active UK question visible after its own restriction removes London.
+  const showUkSection = ukInScope || notAvailableInUk;
+  const restricted = notAvailableInUk && !sendOnPlane;
+  const restrictHouses = () => {
+    previousHouses.current = [...propertyIds];
+    setPropertyIds(propertyIds.length === 0 ? usHouseIds : propertyIds.filter(id => !properties.some(p => p.id === id && p.country === "United Kingdom")));
+  };
+  const restoreHouses = () => {
+    if (previousHouses.current !== null) setPropertyIds(previousHouses.current);
+    previousHouses.current = null;
+  };
+  const changeAvailability = (checked: boolean) => {
+    setNotAvailableInUk(checked);
+    setSendOnPlane(false);
+    if (checked) restrictHouses();
+    else restoreHouses();
+  };
+  const changePlane = (checked: boolean) => {
+    setSendOnPlane(checked && notAvailableInUk);
+    if (checked) restoreHouses();
+    else restrictHouses();
+  };
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -190,11 +214,12 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   };
 
   // A bare code with no link needs a UK/US choice so it is never saved without a site.
-  const needSite = isValidAsin(asin.trim()) && !websiteUrl.trim() && !site;
+  const needSite = usInScope && isValidAsin(asin.trim()) && !websiteUrl.trim() && !site;
   const handleSave = async () => {
     if (saving || !name.trim()) return;
-    if (asin.trim() && !isValidAsin(asin.trim())) return;
-    if (ukAsin.trim() && !isValidAsin(ukAsin.trim())) return;
+    if (usInScope && asin.trim() && !isValidAsin(asin.trim())) return;
+    if (ukInScope && !notAvailableInUk && ukAsin.trim() && !isValidAsin(ukAsin.trim())) return;
+    if (restricted && propertyIds.length === 0) return;
     if (needSite) return;
     setSaving(true);
     const aliasArr = aliases
@@ -205,10 +230,12 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
       name: name.trim(),
       category,
       image_url: imageUrl,
-      website_url: websiteUrl.trim() || (isValidAsin(asin.trim()) && site ? amazonDpUrl(asin.trim(), site) : null),
-      asin: asin.trim() || null,
-      uk_website_url: ukWebsiteUrl.trim() || (isValidAsin(ukAsin.trim()) ? amazonDpUrl(ukAsin.trim(), "uk") : null),
-      uk_asin: ukAsin.trim() || null,
+      website_url: usInScope ? websiteUrl.trim() || (isValidAsin(asin.trim()) && site ? amazonDpUrl(asin.trim(), site) : null) : null,
+      asin: usInScope ? asin.trim() || null : null,
+      uk_website_url: ukInScope && !notAvailableInUk ? ukWebsiteUrl.trim() || (isValidAsin(ukAsin.trim()) ? amazonDpUrl(ukAsin.trim(), "uk") : null) : null,
+      uk_asin: ukInScope && !notAvailableInUk ? ukAsin.trim() || null : null,
+      not_available_in_uk: showUkSection && notAvailableInUk,
+      send_on_plane: showUkSection && notAvailableInUk && sendOnPlane,
       notes: notes.trim() || null,
       default_quantity: defaultQty.trim() || null,
       size: size.trim() || null,
@@ -367,6 +394,58 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
               />
             </div>
 
+            <div className="space-y-1.5 rounded-lg border border-border p-3">
+              <Label className="text-xs">
+                {isL ? "Propiedades" : "Properties"}
+              </Label>
+              <p className="text-[0.6875rem] text-muted-foreground">
+                {isL
+                  ? "Deja todas las casas sin marcar y todos podrán ver este artículo. Marca casas solo si este artículo es específico para ellas: quedará oculto en todas las casas que no marques."
+                  : "Leave all houses unticked and everyone can see this item. Only tick houses if this item is specific to them: it will then be hidden from every house you do not tick."}
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <Button
+                  type="button"
+                  disabled={restricted}
+                  onClick={() => setPropertyIds([])}
+                  className={cn(
+                    "h-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                    propertyIds.length === 0
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-muted text-muted-foreground border-border hover:bg-accent",
+                  )}
+                >
+                  {propertyIds.length === 0 && <Check className="h-3 w-3" />}
+                  {isL ? "Todas las propiedades" : "All properties"}
+                </Button>
+                {properties.map((p) => {
+                  const selected = propertyIds.includes(p.id);
+                  return (
+                    <Button
+                      key={p.id}
+                      type="button"
+                      disabled={restricted && p.country === "United Kingdom"}
+                      onClick={() =>
+                        setPropertyIds((prev) =>
+                          prev.includes(p.id) ? (restricted && prev.length === 1 ? prev : prev.filter((x) => x !== p.id)) : [...prev, p.id],
+                        )
+                      }
+                      className={cn(
+                        "h-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                        selected
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-muted text-muted-foreground border-border hover:bg-accent",
+                      )}
+                    >
+                      {selected && <Check className="h-3 w-3" />}
+                      {p.name}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {usInScope && <>
             <div>
               <Label className="text-xs">{isL ? "Enlace EE. UU." : "US link"}</Label>
               <Input
@@ -408,6 +487,9 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
               )}
             </div>
 
+            </>}
+            {showUkSection && <div className="space-y-3">
+            {!notAvailableInUk && <>
             <div>
               <Label className="text-xs" htmlFor="library-uk-link">{isL ? "Enlace Reino Unido" : "UK link"}</Label>
               <Input
@@ -437,6 +519,22 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
                 <p className="text-xs text-destructive mt-1">{isL ? "Debe tener 10 letras o números." : "Must be 10 letters or digits."}</p>
               )}
             </div>
+
+            </>}
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="library-unavailable" className="text-sm">{isL ? "No disponible en Reino Unido" : "Not available in UK"}</Label>
+              <Switch id="library-unavailable" checked={notAvailableInUk} onCheckedChange={changeAvailability} />
+            </div>
+            {notAvailableInUk && <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="library-plane" className="text-sm">{isL ? "Enviar en el avión de la familia" : "Send on family plane"}</Label>
+                <Switch id="library-plane" checked={sendOnPlane} onCheckedChange={changePlane} />
+              </div>
+              <p className="text-xs text-muted-foreground">{isL ? "Solo para preferencias importantes por las que hacemos el esfuerzo de enviar internacionalmente." : "Only for important preferences we go to the effort of sending internationally."}</p>
+              {restricted && <p className="text-xs text-muted-foreground">{isL ? "Oculto en las casas de Londres" : "Hidden from London houses"}</p>}
+            </div>}
+            {!notAvailableInUk && !ukWebsiteUrl.trim() && <p className="text-xs text-muted-foreground">{isL ? "Aún no hay enlace del Reino Unido" : "No UK link yet"}</p>}
+            </div>}
 
             <div>
               <Label className="text-xs">{isL ? "Notas" : "Notes"}</Label>
@@ -472,70 +570,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
               <Switch checked={subAllowed} onCheckedChange={setSubAllowed} />
             </div>
 
-            <div className="space-y-1.5 rounded-lg border border-border p-3">
-              <Label className="text-xs">
-                {isL ? "Propiedades" : "Properties"}
-              </Label>
-              <p className="text-[0.6875rem] text-muted-foreground">
-                {isL
-                  ? "Deja todas las casas sin marcar y todos podrán ver este artículo. Marca casas solo si este artículo es específico para ellas: quedará oculto en todas las casas que no marques."
-                  : "Leave all houses unticked and everyone can see this item. Only tick houses if this item is specific to them: it will then be hidden from every house you do not tick."}
-              </p>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setPropertyIds([])}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                    propertyIds.length === 0
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-muted text-muted-foreground border-border hover:bg-accent",
-                  )}
-                >
-                  {propertyIds.length === 0 && <Check className="h-3 w-3" />}
-                  {isL ? "Todas las propiedades" : "All properties"}
-                </button>
-                {usHouseIds.length > 0 && (
-                  <button
-                    type="button"
-                    aria-pressed={usOnlySelected}
-                    onClick={() => setPropertyIds(usOnlySelected ? [] : usHouseIds)}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                      usOnlySelected
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-muted text-muted-foreground border-border hover:bg-accent",
-                    )}
-                  >
-                    {usOnlySelected && <Check className="h-3 w-3" />}
-                    {isL ? "No disponible en Reino Unido" : "Not available in UK"}
-                  </button>
-                )}
-                {properties.map((p) => {
-                  const selected = propertyIds.includes(p.id);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() =>
-                        setPropertyIds((prev) =>
-                          prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id],
-                        )
-                      }
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                        selected
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-muted text-muted-foreground border-border hover:bg-accent",
-                      )}
-                    >
-                      {selected && <Check className="h-3 w-3" />}
-                      {p.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+
           </div>
 
           <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between sm:gap-2 pt-3 border-t shrink-0">
@@ -570,7 +605,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
                 {isL ? "Cancelar" : "Cancel"}
               </Button>
-              <Button onClick={handleSave} disabled={saving || uploading || !name.trim() || (!!asin.trim() && !isValidAsin(asin.trim())) || (!!ukAsin.trim() && !isValidAsin(ukAsin.trim())) || needSite}>
+              <Button onClick={handleSave} disabled={saving || uploading || !name.trim() || (usInScope && !!asin.trim() && !isValidAsin(asin.trim())) || (ukInScope && !notAvailableInUk && !!ukAsin.trim() && !isValidAsin(ukAsin.trim())) || (restricted && propertyIds.length === 0) || needSite}>
                 {saving && <Loader2 size={14} className="mr-1.5 animate-spin" />}
                 {isL ? "Guardar" : "Save"}
               </Button>

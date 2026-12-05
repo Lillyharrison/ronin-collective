@@ -12,6 +12,6 @@ export function fullLibraryArgs(requestId: string, item: NewOrderLibraryItem) {
   return {
     ...addToLibraryArgs(requestId, { name: item.name, category: item.category, size: item.size ?? '', defaultQuantity: item.default_quantity ?? '', asin: item.asin, websiteUrl: item.website_url, allHouses: !(item.property_ids?.length), substitutions: item.substitutions_allowed, aliases: item.search_aliases }),
     _notes: item.notes,
-    _fields: { image_url: item.image_url, status: item.status, purchase: item.purchase, uk_website_url: item.uk_website_url ?? null, uk_asin: item.uk_asin ?? null, property_ids: item.property_ids ?? [] },
+    _fields: { image_url: item.image_url, status: item.status, purchase: item.purchase, uk_website_url: item.uk_website_url ?? null, uk_asin: item.uk_asin ?? null, property_ids: item.property_ids ?? [], not_available_in_uk: item.not_available_in_uk ?? false, send_on_plane: item.send_on_plane ?? false },
   };
 }

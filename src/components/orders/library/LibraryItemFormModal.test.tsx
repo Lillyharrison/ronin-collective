@@ -15,7 +15,7 @@ import { LibraryItemFormModal } from "./LibraryItemFormModal";
 describe("library editor Amazon code", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    propertiesRef.current = [];
+    propertiesRef.current = [{ id: "house-1", name: "House", country: "USA" }];
   });
   it("fills from a pasted Amazon link, and validates hand edits", () => {
     render(<LibraryItemFormModal open item={null} onClose={() => {}} />);
@@ -50,7 +50,7 @@ describe("library editor Amazon code", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     const { id, created_by, created_at, updated_at, ...fields } = item;
-    expect(createItem).toHaveBeenCalledWith({ ...fields, name: "Different bags", uk_website_url: null, uk_asin: null });
+    expect(createItem).toHaveBeenCalledWith({ ...fields, name: "Different bags", uk_website_url: null, uk_asin: null, not_available_in_uk: false, send_on_plane: false });
     expect(updateItem).not.toHaveBeenCalled();
     expect(item.name).toBe("Trash bags");
   });
@@ -69,64 +69,104 @@ describe("library editor Amazon code", () => {
   });
 });
 
-describe("library editor Not available in UK toggle", () => {
-  const savedItem = (property_ids: string[]): OrderLibraryItem => ({
+describe("library cascading country questions", () => {
+  const savedItem = (property_ids: string[], fields: Partial<OrderLibraryItem> = {}): OrderLibraryItem => ({
     id: "existing", name: "Dish soap", category: "cleaning", image_url: null,
-    website_url: null, asin: null, notes: null, default_quantity: null, size: null,
-    purchase: null, status: "preferred", substitutions_allowed: false, search_aliases: [],
-    property_ids, created_by: "u", created_at: "2026-01-01", updated_at: "2026-01-01",
+    website_url: "https://us.test/soap", asin: "B0ABCDEF12", uk_website_url: "https://uk.test/soap", uk_asin: "B0UVWXYZ12",
+    notes: null, default_quantity: null, size: null, purchase: null, status: "preferred", substitutions_allowed: false, search_aliases: [],
+    property_ids, created_by: "u", created_at: "2026-01-01", updated_at: "2026-01-01", ...fields,
   });
-
   beforeEach(() => {
     vi.clearAllMocks();
     updateItem.mockResolvedValue(savedItem([]));
-    propertiesRef.current = [
-      { id: "us-1", name: "Montana", country: "USA" },
-      { id: "us-2", name: "Grosvenor", country: "USA" },
-      { id: "uk-1", name: "Aman", country: "United Kingdom" },
-    ];
+    propertiesRef.current = [{ id: "us-1", name: "Montana", country: "USA" }, { id: "us-2", name: "Grosvenor", country: "USA" }, { id: "uk-1", name: "Aman", country: "United Kingdom" }];
   });
+  const availability = () => screen.getByRole("switch", { name: "Not available in UK" });
+  const plane = () => screen.getByRole("switch", { name: "Send on family plane" });
+  const save = async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); await waitFor(() => expect(updateItem).toHaveBeenCalled()); return updateItem.mock.calls[0][1]; };
 
-  const chip = () => screen.getByRole("button", { name: "Not available in UK" });
-
-  it("ticks every US house only, and saves those property ids", async () => {
+  it("shows both countries for All properties", () => {
     render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
-    fireEvent.click(chip());
-    expect(chip().getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(updateItem).toHaveBeenCalled());
-    expect(updateItem.mock.calls[0][1].property_ids).toEqual(["us-1", "us-2"]);
+    expect(screen.getByLabelText("US Amazon code (ASIN)")).toBeTruthy();
+    expect(screen.getByLabelText("UK link")).toBeTruthy();
   });
-
-  it("tapping it again clears the ticks back to all properties", async () => {
-    render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
-    fireEvent.click(chip());
-    fireEvent.click(chip());
-    expect(chip().getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(updateItem).toHaveBeenCalled());
-    expect(updateItem.mock.calls[0][1].property_ids).toEqual([]);
+  it("hides US fields for London only and clears them on save", async () => {
+    render(<LibraryItemFormModal open item={savedItem(["uk-1"])} onClose={() => {}} />);
+    expect(screen.queryByLabelText("US Amazon code (ASIN)")).toBeNull();
+    expect(screen.getByLabelText("UK link")).toBeTruthy();
+    expect(await save()).toMatchObject({ website_url: null, asin: null, uk_website_url: "https://uk.test/soap", uk_asin: "B0UVWXYZ12", not_available_in_uk: false, send_on_plane: false });
   });
-
-  it("is not selected once a house outside the US set is ticked", () => {
-    render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
-    fireEvent.click(chip());
-    fireEvent.click(screen.getByRole("button", { name: "Aman" }));
-    expect(chip().getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("stays selected when the saved item already covers exactly the US houses", () => {
-    propertiesRef.current = [
-      { id: "us-1", name: "Montana", country: "USA" },
-      { id: "uk-1", name: "Aman", country: "United Kingdom" },
-    ];
+  it("hides the UK section for ordinary US-only selection and clears UK fields and flags", async () => {
     render(<LibraryItemFormModal open item={savedItem(["us-1"])} onClose={() => {}} />);
-    expect(chip().getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByLabelText("UK link")).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Not available in UK" })).toBeNull();
+    expect(await save()).toMatchObject({ uk_website_url: null, uk_asin: null, not_available_in_uk: false, send_on_plane: false });
   });
-
-  it("is hidden when none of the visible houses is in the USA", () => {
+  it("hides UK fields, reveals plane off, and selects USA houses when previously global", async () => {
+    render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
+    fireEvent.click(availability());
+    expect(screen.queryByLabelText("UK link")).toBeNull();
+    expect(plane()).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Aman" })).toBeDisabled();
+    expect(screen.getByText("Hidden from London houses")).toBeTruthy();
+    expect(await save()).toMatchObject({ property_ids: ["us-1", "us-2"], uk_website_url: null, uk_asin: null, not_available_in_uk: true, send_on_plane: false });
+  });
+  it("removes London from a mixed selection without adding other USA houses", async () => {
+    render(<LibraryItemFormModal open item={savedItem(["uk-1", "us-2"])} onClose={() => {}} />);
+    fireEvent.click(availability());
+    expect(await save()).toMatchObject({ property_ids: ["us-2"], not_available_in_uk: true });
+  });
+  it("plane on restores All properties, allows London, and saves both flags", async () => {
+    render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
+    fireEvent.click(availability()); fireEvent.click(plane());
+    expect(screen.getByRole("button", { name: "Aman" })).not.toBeDisabled();
+    expect(screen.queryByText("Hidden from London houses")).toBeNull();
+    expect(await save()).toMatchObject({ property_ids: [], not_available_in_uk: true, send_on_plane: true, uk_website_url: null, uk_asin: null });
+  });
+  it("restores mixed houses and UK field values when availability is switched off", async () => {
+    render(<LibraryItemFormModal open item={savedItem(["uk-1", "us-2"])} onClose={() => {}} />);
+    fireEvent.click(availability()); fireEvent.click(plane()); fireEvent.click(plane()); fireEvent.click(availability());
+    expect(screen.queryByRole("switch", { name: "Send on family plane" })).toBeNull();
+    expect(screen.getByLabelText("UK link")).toHaveValue("https://uk.test/soap");
+    expect(await save()).toMatchObject({ property_ids: ["uk-1", "us-2"], not_available_in_uk: false, send_on_plane: false, uk_asin: "B0UVWXYZ12" });
+  });
+  it("hydrates saved plane delivery on edit and preserves it", async () => {
+    render(<LibraryItemFormModal open item={savedItem([], { not_available_in_uk: true, send_on_plane: true, uk_website_url: null, uk_asin: null })} onClose={() => {}} />);
+    expect(availability()).toBeChecked(); expect(plane()).toBeChecked();
+    expect(await save()).toMatchObject({ property_ids: [], not_available_in_uk: true, send_on_plane: true });
+  });
+  it("duplicates the hydrated availability flags without updating the original", async () => {
+    createItem.mockResolvedValue({ id: "copy" });
+    render(<LibraryItemFormModal open item={savedItem([], { not_available_in_uk: true, send_on_plane: true, uk_website_url: null, uk_asin: null })} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect(availability()).toBeChecked(); expect(plane()).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(createItem).toHaveBeenCalled());
+    expect(createItem).toHaveBeenCalledWith(expect.objectContaining({ name: "Dish soap (copy)", property_ids: [], not_available_in_uk: true, send_on_plane: true, uk_website_url: null, uk_asin: null }));
+    expect(updateItem).not.toHaveBeenCalled();
+  });
+  it("hydrates saved hidden-from-London items without losing the UK controls or flags", async () => {
+    render(<LibraryItemFormModal open item={savedItem(["us-1"], { not_available_in_uk: true, send_on_plane: false, uk_website_url: null, uk_asin: null })} onClose={() => {}} />);
+    expect(availability()).toBeChecked(); expect(plane()).not.toBeChecked();
+    expect(await save()).toMatchObject({ property_ids: ["us-1"], not_available_in_uk: true, send_on_plane: false });
+  });
+  it("ignores invalid hidden UK codes without blocking saving", async () => {
+    render(<LibraryItemFormModal open item={savedItem([], { uk_asin: "BAD" })} onClose={() => {}} />);
+    fireEvent.click(availability());
+    expect(await save()).toMatchObject({ uk_asin: null, uk_website_url: null });
+  });
+  it("cannot clear the last USA house while plane is off", async () => {
+    render(<LibraryItemFormModal open item={savedItem(["us-1", "uk-1"])} onClose={() => {}} />);
+    fireEvent.click(availability()); fireEvent.click(screen.getByRole("button", { name: "Montana" }));
+    expect(screen.getByRole("button", { name: "All properties" })).toBeDisabled();
+    expect(await save()).toMatchObject({ property_ids: ["us-1"] });
+  });
+  it("keeps saving disabled when the restriction has no eligible USA house", () => {
     propertiesRef.current = [{ id: "uk-1", name: "Aman", country: "United Kingdom" }];
     render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
-    expect(screen.queryByRole("button", { name: "Not available in UK" })).toBeNull();
+    fireEvent.click(availability());
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(plane());
+    expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
   });
 });

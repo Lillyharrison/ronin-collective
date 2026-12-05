@@ -120,6 +120,13 @@
       "when": 1796431661949,
       "tag": "0016_full_request_library_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796437106184,
+      "tag": "0017_library_availability_and_plane",
+      "breakpoints": true
     }
   ]
 }

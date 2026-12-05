@@ -1,4 +1,6 @@
 # Their view
+- [x] Job A: add library availability/plane validation; backfill 17 legacy USA-only items plus the specified chamomile plane item; extend full-fields request intake without changing linking.
+- [x] Job A: cascade the shared library form and verify reversible houses/links, hydration, payloads and rollback-only SQL checks; no test items/requests remain. Controlled EN/ES phone/tablet/desktop checks pass with pinned Save and no horizontal overflow; real signed-in save/reload is blocked by the existing auth trigger refusing test-user creation.
 - [x] Remove preview UI and add master-admin Their view tabs and confirmed selective alert clearing; 38 focused tests passed. Database unchanged; no browser checks or live alert deletion. Clear-action confirmation counts cover the bounded preview and warn that older alerts may also be cleared.
 
 # Access levels and creation controls

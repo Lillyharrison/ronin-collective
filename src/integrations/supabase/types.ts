@@ -1177,10 +1177,12 @@ export type Database = {
           id: string
           image_url: string | null
           name: string
+          not_available_in_uk: boolean
           notes: string | null
           property_ids: string[]
           purchase: string | null
           search_aliases: string[]
+          send_on_plane: boolean
           size: string | null
           status: string
           substitutions_allowed: boolean
@@ -1199,10 +1201,12 @@ export type Database = {
           id?: string
           image_url?: string | null
           name: string
+          not_available_in_uk?: boolean
           notes?: string | null
           property_ids?: string[]
           purchase?: string | null
           search_aliases?: string[]
+          send_on_plane?: boolean
           size?: string | null
           status?: string
           substitutions_allowed?: boolean
@@ -1220,10 +1224,12 @@ export type Database = {
           id?: string
           image_url?: string | null
           name?: string
+          not_available_in_uk?: boolean
           notes?: string | null
           property_ids?: string[]
           purchase?: string | null
           search_aliases?: string[]
+          send_on_plane?: boolean
           size?: string | null
           status?: string
           substitutions_allowed?: boolean

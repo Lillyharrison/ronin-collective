@@ -23,11 +23,20 @@ describe('request full library form', () => {
   fireEvent.change(screen.getByPlaceholderText('https://…'), { target: { value: 'https://www.amazon.com/dp/B0ABCDEF12' } });
   fireEvent.change(screen.getByLabelText('UK link'), { target: { value: 'https://www.amazon.co.uk/dp/B0UVWXYZ12' } });
   fireEvent.change(document.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'Keep chilled' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Not available in UK' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(m.rpc).toHaveBeenCalledWith('add_request_to_library', expect.objectContaining({ _request_id: 'r1', _name: 'Kitchen soap', _category: 'other', _default_quantity: '2', _asin: 'B0ABCDEF12', _website_url: 'https://www.amazon.com/dp/B0ABCDEF12', _notes: 'Keep chilled', _aliases: ['Dish soap'], _use_existing_item: null, _fields: { image_url: row.photo_url, status: 'preferred', purchase: 'Subscription', uk_website_url: 'https://www.amazon.co.uk/dp/B0UVWXYZ12', uk_asin: 'B0UVWXYZ12', property_ids: ['us'] } }));
+  expect(m.rpc).toHaveBeenCalledWith('add_request_to_library', expect.objectContaining({ _request_id: 'r1', _name: 'Kitchen soap', _category: 'other', _default_quantity: '2', _asin: 'B0ABCDEF12', _website_url: 'https://www.amazon.com/dp/B0ABCDEF12', _notes: 'Keep chilled', _aliases: ['Dish soap'], _use_existing_item: null, _fields: { image_url: row.photo_url, status: 'preferred', purchase: 'Subscription', uk_website_url: 'https://www.amazon.co.uk/dp/B0UVWXYZ12', uk_asin: 'B0UVWXYZ12', property_ids: [], not_available_in_uk: false, send_on_plane: false } }));
   expect(m.create).not.toHaveBeenCalled(); expect(m.ok).toHaveBeenCalledWith('Added to the library. 2 requests linked.'); expect(m.invalidate).toHaveBeenCalledOnce(); expect(done).toHaveBeenCalledOnce(); expect(done.mock.invocationCallOrder[0]).toBeLessThan(close.mock.invocationCallOrder[0]);
+ });
+ it('links a request with plane flags, clears hidden UK links, and keeps global visibility', async () => {
+  const done = vi.fn(), close = vi.fn(); ui(row, done, close);
+  fireEvent.change(screen.getByLabelText('UK link'), { target: { value: 'https://uk.test/soap' } });
+  fireEvent.click(screen.getByRole('switch', { name: 'Not available in UK' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Send on family plane' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(m.rpc).toHaveBeenCalledWith('add_request_to_library', expect.objectContaining({ _request_id: 'r1', _fields: expect.objectContaining({ property_ids: [], uk_website_url: null, uk_asin: null, not_available_in_uk: true, send_on_plane: true }) }));
+  expect(done).toHaveBeenCalledOnce(); expect(m.create).not.toHaveBeenCalled();
  });
  it('shows duplicate matches and links the chosen existing item without overwriting fields', async () => {
   vi.useFakeTimers(); const done = vi.fn(); ui(row, done);

@@ -23,6 +23,8 @@ export interface OrderLibraryItem {
   asin: string | null;
   uk_website_url?: string | null;
   uk_asin?: string | null;
+  not_available_in_uk?: boolean;
+  send_on_plane?: boolean;
   notes: string | null;
   default_quantity: string | null;
   size: string | null;
@@ -48,7 +50,7 @@ export function useOrderLibrary() {
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from("order_library_items")
-      .select("*")
+      .select("id,name,category,image_url,website_url,asin,uk_website_url,uk_asin,not_available_in_uk,send_on_plane,notes,default_quantity,size,purchase,status,substitutions_allowed,search_aliases,property_ids,created_by,created_at,updated_at")
       .order("status", { ascending: true }) // 'preferred' < 'no_longer_preferred' alphabetically
       .order("name", { ascending: true })
       .limit(500);
@@ -87,7 +89,7 @@ export function useOrderLibrary() {
     }
     const { data, error } = await supabase
       .from("order_library_items")
-      .insert({ ...input, created_by: userId })
+      .insert({ ...input, not_available_in_uk: input.not_available_in_uk ?? false, send_on_plane: input.send_on_plane ?? false, created_by: userId })
       .select()
       .single();
     if (error) {
