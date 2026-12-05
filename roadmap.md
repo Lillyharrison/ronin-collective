@@ -1,3 +1,6 @@
+# Orders receipt safety
+- [x] Separate waiting/ordered screens, confirmation and undo; 131 Orders tests and EN/ES controlled 360/390/1046px flows passed. Receipt/undo rollback checks passed, zero fixtures remain. Real signed-in verification blocked by test-user creation refusal.
+
 # Their view
 - [x] Job A: add library availability/plane validation; backfill 17 legacy USA-only items plus the specified chamomile plane item; extend full-fields request intake without changing linking.
 - [x] Job A: cascade the shared library form and verify reversible houses/links, hydration, payloads and rollback-only SQL checks; no test items/requests remain. Controlled EN/ES phone/tablet/desktop checks pass with pinned Save and no horizontal overflow; real signed-in save/reload is blocked by the existing auth trigger refusing test-user creation.

@@ -3559,6 +3559,7 @@ export type Database = {
         }[]
       }
       unarchive_profile: { Args: { _profile_id: string }; Returns: undefined }
+      undo_items_received: { Args: { _ids: string[] }; Returns: number }
       user_can_access_property: {
         Args: { _property_id: string; _user_id: string }
         Returns: boolean
