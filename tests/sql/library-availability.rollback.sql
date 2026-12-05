@@ -3,7 +3,7 @@ BEGIN;
 DO $test$
 DECLARE
   actor uuid; us uuid; uk uuid; item uuid; request_id uuid; request2 uuid;
-  invalid jsonb; result jsonb; saved public.order_library_items%ROWTYPE;
+  invalid jsonb; houses uuid[]; result jsonb; saved public.order_library_items%ROWTYPE;
 BEGIN
   SELECT user_id INTO actor FROM public.user_roles WHERE role='master_admin' ORDER BY user_id LIMIT 1;
   SELECT id INTO us FROM public.properties WHERE country='USA' ORDER BY id LIMIT 1;
@@ -17,7 +17,8 @@ BEGIN
     jsonb_build_object('not_available_in_uk',true,'send_on_plane',true,'uk_website_url','https://uk.test/item','property_ids','[]'::jsonb),
     jsonb_build_object('not_available_in_uk',true,'send_on_plane',true,'uk_asin','B0ABCDEF12','property_ids','[]'::jsonb),
     jsonb_build_object('not_available_in_uk',true,'send_on_plane',false,'property_ids','[]'::jsonb),
-    jsonb_build_object('not_available_in_uk',true,'send_on_plane',false,'property_ids',jsonb_build_array(uk))
+    jsonb_build_object('not_available_in_uk',true,'send_on_plane',false,'property_ids',jsonb_build_array(uk)),
+    jsonb_build_object('not_available_in_uk',true,'send_on_plane',false,'property_ids',jsonb_build_array(us))
   )) LOOP
     BEGIN
       INSERT INTO public.order_library_items(name,not_available_in_uk,send_on_plane,uk_website_url,uk_asin,property_ids)
@@ -35,10 +36,18 @@ BEGIN
     EXCEPTION WHEN check_violation THEN NULL; END;
     IF EXISTS(SELECT 1 FROM public.shopping_list_items WHERE id=request_id AND library_item_id IS NOT NULL) THEN RAISE EXCEPTION 'Rejected RPC left a request linked'; END IF;
   END LOOP;
-  UPDATE public.order_library_items SET not_available_in_uk=true,property_ids=ARRAY[us] WHERE id=item;
-  UPDATE public.order_library_items SET notes='Unrelated update still works' WHERE id=item;
-  UPDATE public.order_library_items SET send_on_plane=true,property_ids='{}' WHERE id=item;
-  UPDATE public.order_library_items SET notes='Plane global update still works' WHERE id=item;
+  FOREACH houses SLICE 1 IN ARRAY ARRAY[ARRAY[us],ARRAY[uk]] LOOP
+    UPDATE public.order_library_items SET not_available_in_uk=true,send_on_plane=true,property_ids=houses WHERE id=item;
+    UPDATE public.order_library_items SET notes='Paired flags with specific houses update works' WHERE id=item;
+    INSERT INTO public.shopping_list_items(name,property_id,status,created_by) VALUES('ROLLBACK TEST - Library availability paired specific intake',us,'requested',actor) RETURNING id INTO request_id;
+    result := public.add_request_to_library(request_id,'ROLLBACK TEST - Library availability paired specific item','other',NULL,NULL,NULL,NULL,false,false,'{}',NULL,NULL,jsonb_build_object('not_available_in_uk',true,'send_on_plane',true,'property_ids',to_jsonb(houses)));
+    SELECT * INTO saved FROM public.order_library_items WHERE id=(result->>'item_id')::uuid;
+    IF saved.property_ids IS DISTINCT FROM houses OR NOT saved.not_available_in_uk OR NOT saved.send_on_plane THEN RAISE EXCEPTION 'Pair intake changed selected houses'; END IF;
+  END LOOP;
+  UPDATE public.order_library_items SET not_available_in_uk=true,send_on_plane=true,property_ids=ARRAY[us,uk] WHERE id=item;
+  UPDATE public.order_library_items SET property_ids='{}',notes='Plane global update still works' WHERE id=item;
+  UPDATE public.order_library_items SET not_available_in_uk=false,send_on_plane=false,uk_website_url='https://uk.test/item',uk_asin='B0ABCDEF12',property_ids=ARRAY[uk] WHERE id=item;
+  IF NOT EXISTS(SELECT 1 FROM public.order_library_items WHERE id=item AND NOT not_available_in_uk AND NOT send_on_plane AND uk_asin='B0ABCDEF12') THEN RAISE EXCEPTION 'Both false with UK values rejected'; END IF;
 
   INSERT INTO public.shopping_list_items(name,property_id,status,created_by) VALUES('ROLLBACK TEST - Library availability global linking',us,'requested',actor) RETURNING id INTO request_id;
   INSERT INTO public.shopping_list_items(name,property_id,status,created_by) VALUES('ROLLBACK TEST - Library availability global linking',uk,'requested',actor) RETURNING id INTO request2;
@@ -55,7 +64,7 @@ BEGIN
   result := public.add_request_to_library(request_id,'ROLLBACK TEST - Library availability legacy item','other',NULL,NULL,NULL,NULL,true,false,'{}',NULL,NULL);
   SELECT * INTO saved FROM public.order_library_items WHERE id=(result->>'item_id')::uuid;
   IF saved.not_available_in_uk OR saved.send_on_plane THEN RAISE EXCEPTION 'Original signature defaults changed'; END IF;
-  RAISE NOTICE 'PASS: 15 rejected combinations; valid house/plane updates; full intake linking; existing-item reuse; original signature';
+  RAISE NOTICE 'PASS: 18 rejected insert/update/RPC combinations; paired flags with global/USA/UK/mixed houses; full intake linking; existing-item reuse; original signature';
 END;
 $test$;
 ROLLBACK;

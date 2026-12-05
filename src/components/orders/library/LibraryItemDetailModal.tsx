@@ -44,10 +44,14 @@ export function LibraryItemDetailModal({ item, onClose, onEdit, canEdit }: Props
   const isDeprecated = item.status === "no_longer_preferred";
   const selectedHouseIds = item.property_ids ?? [];
   const selectedHouseNames = selectedHouseIds.map((id) => properties.find((property) => property.id === id)?.name);
+  const usHousesOnly = selectedHouseIds.length > 0 && selectedHouseIds.every(id => {
+    const house = properties.find(property => property.id === id);
+    return !!house && house.country !== "United Kingdom";
+  });
   const housesLabel = item.send_on_plane
     ? isL ? "Enviar en el avión de la familia" : "Send on family plane"
-    : item.not_available_in_uk
-      ? isL ? "No disponible en Reino Unido, solo casas de EE. UU." : "Not available in UK, US houses only"
+    : usHousesOnly
+      ? isL ? "Solo casas de EE. UU." : "US houses only"
       : selectedHouseIds.length === 0
     ? isL ? "Todas las casas" : "All houses"
     : selectedHouseNames.every(Boolean)

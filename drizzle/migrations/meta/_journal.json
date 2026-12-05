@@ -134,6 +134,13 @@
       "when": 1796438939550,
       "tag": "0018_safe_order_receipts_and_undo",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796439862400,
+      "tag": "0019_library_country_scope_and_paired_plane_flags",
+      "breakpoints": true
     }
   ]
 }

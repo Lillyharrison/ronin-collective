@@ -4,7 +4,7 @@
  * Used by OrderLibraryTab for both "New" and "Edit" flows. Includes
  * a destructive Delete action when editing an existing item.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -72,7 +72,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   const { language } = useLanguage();
   const isL = language === "es";
   const { createItem, updateItem, deleteItem, uploadImage } = useOrderLibrary();
-  const { properties } = useScopedProperties();
+  const { properties, loading: propertiesLoading } = useScopedProperties();
   const qc = useQueryClient();
   const [similar, setSimilar] = useState<{ id: string; name: string; image_url: string | null; size: string | null }[]>([]);
   const original = request?.name === "Photo request" ? "" : request?.name ?? "";
@@ -96,7 +96,6 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   const [showConstructionHouses, setShowConstructionHouses] = useState(false);
   const [notAvailableInUk, setNotAvailableInUk] = useState(false);
   const [sendOnPlane, setSendOnPlane] = useState(false);
-  const previousHouses = useRef<string[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -106,9 +105,10 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   useEffect(() => {
     setDuplicating(false);
     setShowConstructionHouses(false);
-    previousHouses.current = null;
-    setNotAvailableInUk(item?.not_available_in_uk ?? false);
-    setSendOnPlane(item?.not_available_in_uk ? item.send_on_plane ?? false : false);
+    const itemUkInScope = !item?.property_ids?.length || properties.some(p => p.country === "United Kingdom" && item.property_ids.includes(p.id));
+    const hydrateUkFlags = propertiesLoading || itemUkInScope;
+    setNotAvailableInUk(hydrateUkFlags && (item?.not_available_in_uk ?? false));
+    setSendOnPlane(hydrateUkFlags && !!item?.not_available_in_uk && (item.send_on_plane ?? false));
     if (item) {
       setName(item.name);
       setCategory(item.category);
@@ -182,36 +182,29 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
     if (ok) onClose();
   };
 
-  const usHouseIds = properties.filter(p => p.country === "USA").map(p => p.id);
   // Display only: retain the full properties feed for country scope and saves.
-  // Saved selections stay visible; automatic USA selections do not reveal chips.
+  // Saved selections stay visible even when construction chips are collapsed.
   const hiddenConstructionHouses = properties.filter(p => p.status === "under_construction" && !item?.property_ids?.includes(p.id));
   const chipProperties = showConstructionHouses
     ? properties
     : properties.filter(p => !hiddenConstructionHouses.some(hidden => hidden.id === p.id));
   const usInScope = propertyIds.length === 0 || properties.some(p => p.country === "USA" && propertyIds.includes(p.id));
   const ukInScope = propertyIds.length === 0 || properties.some(p => p.country === "United Kingdom" && propertyIds.includes(p.id));
-  // Keep the active UK question visible after its own restriction removes London.
-  const showUkSection = ukInScope || notAvailableInUk;
-  const restricted = notAvailableInUk && !sendOnPlane;
-  const restrictHouses = () => {
-    previousHouses.current = [...propertyIds];
-    setPropertyIds(propertyIds.length === 0 ? usHouseIds : propertyIds.filter(id => !properties.some(p => p.id === id && p.country === "United Kingdom")));
-  };
-  const restoreHouses = () => {
-    if (previousHouses.current !== null) setPropertyIds(previousHouses.current);
-    previousHouses.current = null;
-  };
+  const planeRequired = ukInScope && notAvailableInUk && !sendOnPlane;
+  // Clear legacy or newly out-of-scope flags without resetting a hydrated item
+  // before its scoped property feed has loaded.
+  useEffect(() => {
+    if (!propertiesLoading && !ukInScope) {
+      setNotAvailableInUk(false);
+      setSendOnPlane(false);
+    }
+  }, [ukInScope, propertiesLoading]);
   const changeAvailability = (checked: boolean) => {
     setNotAvailableInUk(checked);
     setSendOnPlane(false);
-    if (checked) restrictHouses();
-    else restoreHouses();
   };
   const changePlane = (checked: boolean) => {
     setSendOnPlane(checked && notAvailableInUk);
-    if (checked) restoreHouses();
-    else restrictHouses();
   };
 
   const handleUpload = async (file: File) => {
@@ -227,7 +220,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
     if (saving || !name.trim()) return;
     if (usInScope && asin.trim() && !isValidAsin(asin.trim())) return;
     if (ukInScope && !notAvailableInUk && ukAsin.trim() && !isValidAsin(ukAsin.trim())) return;
-    if (restricted && propertyIds.length === 0) return;
+    if (planeRequired) return;
     if (needSite) return;
     setSaving(true);
     const aliasArr = aliases
@@ -242,8 +235,8 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
       asin: usInScope ? asin.trim() || null : null,
       uk_website_url: ukInScope && !notAvailableInUk ? ukWebsiteUrl.trim() || (isValidAsin(ukAsin.trim()) ? amazonDpUrl(ukAsin.trim(), "uk") : null) : null,
       uk_asin: ukInScope && !notAvailableInUk ? ukAsin.trim() || null : null,
-      not_available_in_uk: showUkSection && notAvailableInUk,
-      send_on_plane: showUkSection && notAvailableInUk && sendOnPlane,
+      not_available_in_uk: ukInScope && notAvailableInUk && sendOnPlane,
+      send_on_plane: ukInScope && notAvailableInUk && sendOnPlane,
       notes: notes.trim() || null,
       default_quantity: defaultQty.trim() || null,
       size: size.trim() || null,
@@ -414,7 +407,6 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <Button
                   type="button"
-                  disabled={restricted}
                   onClick={() => setPropertyIds([])}
                   className={cn(
                     "h-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
@@ -433,10 +425,9 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
                       key={p.id}
                       type="button"
                       aria-pressed={selected}
-                      disabled={restricted && p.country === "United Kingdom"}
                       onClick={() =>
                         setPropertyIds((prev) =>
-                          prev.includes(p.id) ? (restricted && prev.length === 1 ? prev : prev.filter((x) => x !== p.id)) : [...prev, p.id],
+                          prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id],
                         )
                       }
                       className={cn(
@@ -510,7 +501,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
             </div>
 
             </>}
-            {showUkSection && <div className="space-y-3">
+            {ukInScope && <div className="space-y-3">
             {!notAvailableInUk && <>
             <div>
               <Label className="text-xs" htmlFor="library-uk-link">{isL ? "Enlace Reino Unido" : "UK link"}</Label>
@@ -553,7 +544,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
                 <Switch id="library-plane" checked={sendOnPlane} onCheckedChange={changePlane} />
               </div>
               <p className="text-xs text-muted-foreground">{isL ? "Solo para preferencias importantes por las que hacemos el esfuerzo de enviar internacionalmente." : "Only for important preferences we go to the effort of sending internationally."}</p>
-              {restricted && <p className="text-xs text-muted-foreground">{isL ? "Oculto en las casas de Londres" : "Hidden from London houses"}</p>}
+              {planeRequired && <p role="alert" className="text-xs text-destructive">{isL ? "Activa Enviar en el avión de la familia, o desmarca las casas de Londres" : "Turn on Send on family plane, or untick the London houses"}</p>}
             </div>}
             {!notAvailableInUk && !ukWebsiteUrl.trim() && <p className="text-xs text-muted-foreground">{isL ? "Aún no hay enlace del Reino Unido" : "No UK link yet"}</p>}
             </div>}
@@ -627,7 +618,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
                 {isL ? "Cancelar" : "Cancel"}
               </Button>
-              <Button onClick={handleSave} disabled={saving || uploading || !name.trim() || (usInScope && !!asin.trim() && !isValidAsin(asin.trim())) || (ukInScope && !notAvailableInUk && !!ukAsin.trim() && !isValidAsin(ukAsin.trim())) || (restricted && propertyIds.length === 0) || needSite}>
+              <Button onClick={handleSave} disabled={saving || uploading || !name.trim() || (usInScope && !!asin.trim() && !isValidAsin(asin.trim())) || (ukInScope && !notAvailableInUk && !!ukAsin.trim() && !isValidAsin(ukAsin.trim())) || planeRequired || needSite}>
                 {saving && <Loader2 size={14} className="mr-1.5 animate-spin" />}
                 {isL ? "Guardar" : "Save"}
               </Button>

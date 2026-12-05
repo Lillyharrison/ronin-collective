@@ -38,6 +38,24 @@ describe('request full library form', () => {
   expect(m.rpc).toHaveBeenCalledWith('add_request_to_library', expect.objectContaining({ _request_id: 'r1', _fields: expect.objectContaining({ property_ids: [], uk_website_url: null, uk_asin: null, not_available_in_uk: true, send_on_plane: true }) }));
   expect(done).toHaveBeenCalledOnce(); expect(m.create).not.toHaveBeenCalled();
  });
+ it('blocks request intake until plane is on without altering mixed house selection', async () => {
+  ui(); fireEvent.click(screen.getByRole('button',{name:'Moreno'})); fireEvent.click(screen.getByRole('button',{name:'London'}));
+  fireEvent.click(screen.getByRole('switch',{name:'Not available in UK'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('Turn on Send on family plane, or untick the London houses');
+  expect(screen.getByRole('button',{name:'Save'})).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Save'})); expect(m.rpc).not.toHaveBeenCalledWith('add_request_to_library',expect.anything());
+  fireEvent.click(screen.getByRole('switch',{name:'Send on family plane'})); fireEvent.click(screen.getByRole('button',{name:'Save'}));
+  await waitFor(()=>expect(m.rpc).toHaveBeenCalledWith('add_request_to_library',expect.objectContaining({_fields:expect.objectContaining({property_ids:['us','uk'],not_available_in_uk:true,send_on_plane:true,uk_website_url:null,uk_asin:null})})));
+ });
+ it('request intake clears UK fields and flags when London is unticked', async () => {
+  ui(); fireEvent.change(screen.getByLabelText('UK link'),{target:{value:'https://uk.test/soap'}});
+  fireEvent.click(screen.getByRole('button',{name:'Moreno'})); fireEvent.click(screen.getByRole('button',{name:'London'}));
+  fireEvent.click(screen.getByRole('switch',{name:'Not available in UK'})); fireEvent.click(screen.getByRole('switch',{name:'Send on family plane'}));
+  fireEvent.click(screen.getByRole('button',{name:'London'}));
+  expect(screen.queryByLabelText('UK link')).toBeNull(); expect(screen.queryByRole('switch',{name:'Not available in UK'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Save'}));
+  await waitFor(()=>expect(m.rpc).toHaveBeenCalledWith('add_request_to_library',expect.objectContaining({_fields:expect.objectContaining({property_ids:['us'],not_available_in_uk:false,send_on_plane:false,uk_website_url:null,uk_asin:null})})));
+ });
  it('shows duplicate matches and links the chosen existing item without overwriting fields', async () => {
   vi.useFakeTimers(); const done = vi.fn(); ui(row, done);
   await act(async () => { vi.advanceTimersByTime(450); }); vi.useRealTimers();

@@ -1,10 +1,11 @@
 # Orders receipt safety
+- [x] Job A2: country-first intake, manual-only house choices, required plane resolution, scope-aware hydration/saves and property-based popup wording; backfilled 17 legacy flags without changing house selections, Chamomile remains the only plane item; reciprocal checks replace the house trigger and preserve RLS/RPC linking. 151 Orders tests and EN/ES controlled 360/390/768/1280/1440px checks passed; rollback checks passed with zero fixtures. Real signed-in save/reload blocked by missing self account and test-user creation refusal. Migration 0019 used because 0018 is already the receipt safety migration.
 - [x] Job B: PA UK-house plane badges, plane-only US stock grouping and bilingual library detail wording; 144 Orders tests and controlled EN/ES 360/390/768/1280/1440px checks passed with no overflow. Form/database unchanged. Real signed-in PA/Library verification blocked by account absence and test-user creation refusal.
 - [x] Separate waiting/ordered screens, confirmation and undo; 131 Orders tests and EN/ES controlled 360/390/1046px flows passed. Receipt/undo rollback checks passed, zero fixtures remain. Real signed-in verification blocked by test-user creation refusal.
 
 # Their view
-- [x] Job A: add library availability/plane validation; backfill 17 legacy USA-only items plus the specified chamomile plane item; extend full-fields request intake without changing linking.
-- [x] Job A: cascade the shared library form and verify reversible houses/links, hydration, payloads and rollback-only SQL checks; no test items/requests remain. Controlled EN/ES phone/tablet/desktop checks pass with pinned Save and no horizontal overflow; real signed-in save/reload is blocked by the existing auth trigger refusing test-user creation.
+- [x] Job A/A2: keep both library flags with reciprocal pair checks, clear legacy USA-only flags while preserving their selected houses, retain Chamomile as the sole global plane item and preserve full-fields intake linking.
+- [x] Job A/A2: country sections follow house scope only, toggles never alter house choices, incomplete plane choices block Save and out-of-scope values clear; hydration, duplicate/request saves and rollback SQL verified. Controlled EN/ES phone/tablet/desktop checks pass with pinned Save and no horizontal overflow; real signed-in save/reload remains blocked by test-user creation refusal.
 - [x] Remove preview UI and add master-admin Their view tabs and confirmed selective alert clearing; 38 focused tests passed. Database unchanged; no browser checks or live alert deletion. Clear-action confirmation counts cover the bounded preview and warn that older alerts may also be cleared.
 
 # Access levels and creation controls
