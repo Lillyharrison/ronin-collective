@@ -114,7 +114,7 @@ export function RequesterOrders({ management = false, onExit, onMore, moreCount 
           <h3 className="font-display text-xl break-words">{sent?`${es?'Enviado a la PA':'Sent to the PA'}, ${displaySentDate(rows[0].sent_at??rows[0].created_at,es)}`:`${es?'Pedido':'Ordered'} ${displaySentDate(ordered??'',es)}, ${order?.expected_delivery?`${es?'llega':'arriving'} ${displayDelivery(order.expected_delivery,es)}`:(es?'fecha de entrega sin definir':'delivery date not set')}`}</h3>
           {order?.title&&<p className="text-muted-foreground break-words">{order.title}</p>}
           {rows.map(r=><div key={r.id} className="flex flex-wrap items-center gap-3 py-2">
-            <RequestThumbnail row={r} library={items}/><span className="flex-1 min-w-0 break-words">{text(r.name)} × {r.quantity||'1'}{r.notes&&<span className="block text-muted-foreground break-words">{text(r.notes)}</span>}{r.created_by!==userId&&<span className="block text-sm text-muted-foreground">{data.names.get(r.created_by??'')||(es?'Compañero/a':'Colleague')}</span>}</span>
+            <RequestThumbnail row={r} library={items}/><span className="flex-1 min-w-0 break-words">{text(r.name)} × {r.quantity||'1'}</span>
             {sent&&canChangeRequest(r,userId)&&<Button variant="ghost" size="icon" className="w-11 h-11 shrink-0" disabled={busy} aria-label={`${es?'Quitar':'Remove'} ${text(r.name)}`} onClick={()=>setRemoving(r)}><X/></Button>}
             {!sent&&<Button variant="outline" className="min-h-12 text-base" disabled={busy} onClick={()=>setReceiving({rows:[r],all:false})}>{es?'Llegó':'Arrived'}</Button>}
           </div>)}
