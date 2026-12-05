@@ -1,3 +1,4 @@
+import { useScreenTitle } from "@/contexts/NavigationContext";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -14,7 +15,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  ArrowLeft, Printer, Eye, EyeOff, Plus, Pencil, Trash2,
+  Printer, Eye, EyeOff, Plus, Pencil, Trash2,
   GripVertical, Image as ImageIcon, X, Settings, Check, BookOpen,
   Upload, FolderOpen, SmilePlus, ChevronDown, ChevronRight, Layers,
 } from "lucide-react";
@@ -596,6 +597,7 @@ export function CareGuideDetailPage({ template: initialTemplate, onBack, onTempl
   const { isAdmin, isMasterAdmin } = usePermissions();
   const { language } = useLanguage();
   const [template, setTemplate] = useState(initialTemplate);
+  useScreenTitle(template.title);
   const { items, loading, setItems } = useChecklistItems(template.id);
 
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -940,9 +942,6 @@ export function CareGuideDetailPage({ template: initialTemplate, onBack, onTempl
       {/* ── Header ──────────────────────────────────────────────── */}
       <div className="bg-charcoal border-b border-charcoal-light px-4 pt-5 pb-4 flex-shrink-0">
         <div className="flex items-center gap-3 mb-3">
-          <button onClick={onBack} className="p-1.5 rounded-xl hover:bg-white/10 transition-colors text-cream/60 hover:text-cream">
-            <ArrowLeft size={18} />
-          </button>
           <p className="text-xs text-cream/40 uppercase tracking-widest">Care Guides</p>
           <div className="ml-auto flex items-center gap-2">
             {isMasterAdmin && (
@@ -988,11 +987,7 @@ export function CareGuideDetailPage({ template: initialTemplate, onBack, onTempl
                 onKeyDown={e => { if (e.key === "Enter") saveTitle(); if (e.key === "Escape") setEditingTitle(false); }}
                 className="w-full font-display text-2xl text-cream bg-transparent border-b border-cream/30 outline-none pb-0.5" />
             ) : (
-              <h1 className={cn("font-display text-2xl leading-tight", isDraft ? "text-cream/40" : "text-cream", isMasterAdmin && "cursor-pointer")}
-                onClick={() => isMasterAdmin && setEditingTitle(true)}>
-                {template.title}
-                {isMasterAdmin && <Pencil size={12} className="inline ml-2 text-cream/30" />}
-              </h1>
+              isMasterAdmin && <button aria-label={language === "es" ? "Cambiar nombre" : "Rename care guide"} onClick={() => setEditingTitle(true)} className="min-w-11 min-h-11 flex items-center justify-center text-cream/60"><Pencil size={12} /></button>
             )}
             <div className="flex items-center gap-2 mt-0.5">
               <span className={cn("text-xs font-medium", colorSet.text)}>

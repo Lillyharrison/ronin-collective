@@ -21,9 +21,9 @@ import { supabase } from "@/integrations/supabase/client";
 export function StaffSchedulingSection() {
   const { userId, role, isMasterAdmin, isAdmin, isManager, department, sectionPermissions, canEdit: permCanEdit } = usePermissions();
 
-  const { pendingTimesheetStaffId } = useNavigation();
+  const { pendingTimesheetStaffId, subScreen } = useNavigation();
   const { language } = useLanguage();
-  const [tab, setTab] = useState("roster");
+  const [tab, setTab] = useState(() => subScreen.timesheet ? "timesheets" : "roster");
   useEffect(() => { if (pendingTimesheetStaffId && (isAdmin || isMasterAdmin)) setTab("timesheets"); }, [pendingTimesheetStaffId, isAdmin, isMasterAdmin]);
   const isPrincipal = role === "principal";
   const canEdit = isMasterAdmin || isAdmin || isManager || permCanEdit("staff-schedule");

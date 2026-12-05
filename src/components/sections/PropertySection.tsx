@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Plus, MapPin, ArrowLeft, Building2, Users, Wrench, Calendar, BookOpen, Trash2, Pencil, CheckCircle, Clock, AlertTriangle, Upload, X, GripVertical, DoorOpen, Home, Tag } from "lucide-react";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { Plus, MapPin, Building2, Users, Wrench, Calendar, BookOpen, Trash2, Pencil, CheckCircle, Clock, AlertTriangle, Upload, X, GripVertical, DoorOpen, Home, Tag } from "lucide-react";
+import { useNavigation, useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { imageUrl } from "@/lib/imageUrl";
 import { toast } from "sonner";
 
@@ -69,12 +70,17 @@ export function PropertySection() {
     targetPropertyId, setTargetPropertyId,
     setChecklistsForPropertyId,
     activePropertyId, setActivePropertyId,
-    registerBackHandler,
+    subScreen, openSubScreen, goBack,
   } = useNavigation();
 
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [selectedId, setSelectedId] = useScreenState<string | null>('propertyDetail', null);
+  const selectedProperty = properties.find(p => p.id === selectedId) ?? null;
+  const { language } = useLanguage();
+  const paneTitles: Record<string, [string, string]> = { staff: ['Assigned Users', 'Usuarios asignados'], rooms: ['Rooms', 'Habitaciones'], occupants: ['Occupants', 'Ocupantes'] };
+  const pane = typeof subScreen.propertyPane === 'string' ? subScreen.propertyPane : '';
+  useScreenTitle(selectedProperty ? (paneTitles[pane]?.[language === 'es' ? 1 : 0] ?? selectedProperty.name) : null);
   const [allProfiles, setAllProfiles] = useState<OccupantProfile[]>([]);
 
   const [showForm, setShowForm] = useState(false);
@@ -104,27 +110,11 @@ export function PropertySection() {
     if (idToRestore) {
       const found = properties.find(p => p.id === idToRestore);
       if (found) {
-        setSelectedProperty(found);
+        openSubScreen({ ...subScreen, propertyDetail: found.id }, { replace: true });
         setTargetPropertyId(null);
       }
     }
   }, [targetPropertyId, activePropertyId, properties]);
-
-  // Register back handler whenever a property detail is open so the header
-  // back arrow returns to the property list instead of jumping to dashboard.
-  useEffect(() => {
-    if (selectedProperty) {
-      registerBackHandler(() => {
-        setSelectedProperty(null);
-        setActivePropertyId(null);
-        return true;
-      });
-    } else {
-      registerBackHandler(null);
-    }
-    return () => { registerBackHandler(null); };
-  }, [selectedProperty, registerBackHandler]);
-
 
   async function fetchProperties() {
     setLoading(true);
@@ -149,8 +139,6 @@ export function PropertySection() {
       return (a.sort_order ?? 0) - (b.sort_order ?? 0);
     });
     setProperties(sorted);
-    // Refresh selected property if open
-    setSelectedProperty(prev => prev ? (sorted.find(p => p.id === prev.id) ?? prev) : null);
     setLoading(false);
   }
 
@@ -194,7 +182,7 @@ export function PropertySection() {
     if (!deleteTarget) return;
     await supabase.from("properties").delete().eq("id", deleteTarget.id);
     setDeleteTarget(null);
-    if (selectedProperty?.id === deleteTarget.id) { setSelectedProperty(null); setActivePropertyId(null); }
+    if (selectedProperty?.id === deleteTarget.id) { goBack(); setActivePropertyId(null); }
     fetchProperties();
   }
 
@@ -235,7 +223,7 @@ export function PropertySection() {
           property={selectedProperty}
           isMasterAdmin={isMasterAdmin}
           allProfiles={allProfiles}
-          onBack={() => { setSelectedProperty(null); setActivePropertyId(null); }}
+          onBack={goBack}
           onEdit={() => openEdit(selectedProperty)}
           onDelete={() => setDeleteTarget(selectedProperty)}
           onOccupantsChange={fetchProperties}
@@ -243,28 +231,22 @@ export function PropertySection() {
             if (key === "checklists") {
               setChecklistsForPropertyId(selectedProperty.id);
               setActivePropertyId(selectedProperty.id);
-              setSelectedProperty(null);
               setActiveSection("checklists");
             } else if (key === "manuals") {
               setActivePropertyId(selectedProperty.id);
-              setSelectedProperty(null);
               setActiveSection("manuals");
             } else if (key === "tasks") {
               setActivePropertyId(selectedProperty.id);
-              setSelectedProperty(null);
               setActiveSection("tasks");
             } else if (key === "maintenance") {
               setActivePropertyId(selectedProperty.id);
-              setSelectedProperty(null);
               setActiveSection("maintenance");
             } else if (key === "calendar") {
               setActivePropertyId(selectedProperty.id);
-              setSelectedProperty(null);
               setActiveSection("calendar");
             } else if (key === "staff") {
               // handled inside PropertyDetail
             } else {
-              setSelectedProperty(null);
               setActiveSection(key as any);
             }
           }}
@@ -338,7 +320,7 @@ export function PropertySection() {
                 property={p}
                 isMasterAdmin={isMasterAdmin}
                 allProfiles={allProfiles}
-                onClick={() => { setSelectedProperty(p); setActivePropertyId(p.id); }}
+                onClick={() => { setSelectedId(p.id); setActivePropertyId(p.id); }}
                 onEdit={(e) => { e.stopPropagation(); openEdit(p); }}
                 onDelete={(e) => { e.stopPropagation(); setDeleteTarget(p); }}
               />
@@ -467,10 +449,6 @@ function PropertyStaffList({ propertyId, onBack }: { propertyId: string; onBack:
 
   return (
     <div className="p-4 animate-fade-in">
-      <button onClick={onBack} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors">
-        <ArrowLeft size={15} /> Back to property
-      </button>
-      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Assigned Users</p>
       {loading ? (
         <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-16 rounded-xl bg-muted animate-pulse" />)}</div>
       ) : staff.length === 0 ? (
@@ -604,11 +582,7 @@ function PropertyOccupantsManager({ property, isMasterAdmin, onBack, onChanged }
   return (
     <div className="flex flex-col min-h-[calc(100vh-7rem)]">
       <div className="flex items-center gap-3 px-4 py-4 border-b border-border">
-        <button onClick={onBack} className="p-2 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
-          <ArrowLeft size={18} />
-        </button>
         <div className="flex-1">
-          <h2 className="font-display text-lg text-foreground">Occupants</h2>
           <p className="text-xs text-muted-foreground">{property.name}</p>
         </div>
         {isMasterAdmin && (
@@ -668,9 +642,9 @@ function PropertyDetail({ property: p, isMasterAdmin, allProfiles, onBack, onEdi
   onOccupantsChange: () => void;
   onNavigate: (key: string) => void;
 }) {
-  const [showStaff, setShowStaff] = useState(false);
-  const [showRooms, setShowRooms] = useState(false);
-  const [showOccupants, setShowOccupants] = useState(false);
+  const [pane, setPane] = useScreenState<string | null>('propertyPane', null);
+  const { goBack } = useNavigation();
+  const showStaff = pane === 'staff', showRooms = pane === 'rooms', showOccupants = pane === 'occupants';
   const cfg = STATUS_CONFIG[p.status];
   const occupantNames = (p.occupied_by_profile_ids ?? [])
     .map(id => allProfiles.find(pr => pr.id === id)?.full_name)
@@ -678,11 +652,11 @@ function PropertyDetail({ property: p, isMasterAdmin, allProfiles, onBack, onEdi
     .join(", ");
 
   if (showStaff) {
-    return <PropertyStaffList propertyId={p.id} onBack={() => setShowStaff(false)} />;
+    return <PropertyStaffList propertyId={p.id} onBack={goBack} />;
   }
 
   if (showRooms) {
-    return <PropertyRoomsManager property={p} onBack={() => setShowRooms(false)} />;
+    return <PropertyRoomsManager property={p} onBack={goBack} />;
   }
 
   if (showOccupants) {
@@ -690,7 +664,7 @@ function PropertyDetail({ property: p, isMasterAdmin, allProfiles, onBack, onEdi
       <PropertyOccupantsManager
         property={p}
         isMasterAdmin={isMasterAdmin}
-        onBack={() => setShowOccupants(false)}
+        onBack={goBack}
         onChanged={onOccupantsChange}
       />
     );
@@ -707,10 +681,6 @@ function PropertyDetail({ property: p, isMasterAdmin, allProfiles, onBack, onEdi
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-
-        <button onClick={onBack} className="absolute top-3 left-3 p-2 rounded-xl bg-black/50 backdrop-blur-sm text-white">
-          <ArrowLeft size={18} />
-        </button>
 
         {isMasterAdmin && (
           <div className="absolute top-3 right-3 flex gap-2">
@@ -742,7 +712,6 @@ function PropertyDetail({ property: p, isMasterAdmin, allProfiles, onBack, onEdi
               </span>
             )}
           </div>
-          <h2 className="text-white text-2xl font-bold">{p.name}</h2>
           <p className="text-white/70 text-sm flex items-center gap-1 mt-0.5">
             <MapPin size={12} /> {[p.address, p.city, p.country].filter(Boolean).join(", ")}
           </p>
@@ -756,9 +725,9 @@ function PropertyDetail({ property: p, isMasterAdmin, allProfiles, onBack, onEdi
             <button
               key={s.key}
               onClick={() => {
-                if (s.key === "staff") setShowStaff(true);
-                else if (s.key === "rooms") setShowRooms(true);
-                else if (s.key === "occupants") setShowOccupants(true);
+                if (s.key === "staff") setPane("staff");
+                else if (s.key === "rooms") setPane("rooms");
+                else if (s.key === "occupants") setPane("occupants");
                 else onNavigate(s.key);
               }}
               className="flex flex-col items-start gap-2 p-4 rounded-2xl bg-card border border-border hover:border-primary/40 hover:bg-accent transition-all text-left group"
@@ -1186,11 +1155,7 @@ function PropertyRoomsManager({ property, onBack }: { property: Property; onBack
   return (
     <div className="flex flex-col min-h-[calc(100vh-7rem)]">
       <div className="flex items-center gap-3 px-4 py-4 border-b border-border">
-        <button onClick={onBack} className="p-2 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
-          <ArrowLeft size={18} />
-        </button>
         <div>
-          <h2 className="font-display text-lg text-foreground">Rooms</h2>
           <p className="text-xs text-muted-foreground">{property.name}</p>
         </div>
       </div>

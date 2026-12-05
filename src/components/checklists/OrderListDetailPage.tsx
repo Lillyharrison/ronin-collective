@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { useNavigation, useScreenTitle } from "@/contexts/NavigationContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { ChecklistTemplate } from "@/hooks/useChecklists";
 import { filterAssignableStaff } from "@/lib/assignableStaff";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowLeft, Check, Camera, Send, Settings, Search, Plus, X, Trash2, Loader2, ExternalLink,
+  Check, Camera, Send, Settings, Search, Plus, X, Trash2, Loader2, ExternalLink,
 } from "lucide-react";
 
 interface LibItem { id: string; name: string; category: string; image_url: string | null; size: string | null; default_quantity: string | null; website_url: string | null; status: string }
@@ -30,6 +30,7 @@ export function OrderListDetailPage({ template, propertyName, onClose, onSent }:
   const { isMasterAdmin, isAdmin, userId } = usePermissions();
   const { language } = useLanguage();
   const es = language === "es";
+  useScreenTitle(template.title);
   const canBuild = isMasterAdmin || isAdmin;
 
   const [rows, setRows] = useState<ListRow[]>([]);
@@ -143,12 +144,8 @@ export function OrderListDetailPage({ template, propertyName, onClose, onSent }:
   return (
     <div className="animate-fade-in pb-40">
       <div className="bg-charcoal px-4 pt-4 pb-4 border-b border-charcoal-light">
-        <Button variant="ghost" onClick={close} className="flex items-center gap-1 text-cream/60 text-sm mb-2 min-h-[44px]">
-          <ArrowLeft size={16} /> {es ? "Volver" : "Back"}
-        </Button>
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
-            <h1 className="font-display text-2xl text-cream leading-tight">{template.title}</h1>
             <p className="text-cream/50 text-xs mt-1">
               🛒 {es ? "Lista de pedido" : "Order list"}{propertyName ? ` · ${propertyName}` : ""}
             </p>

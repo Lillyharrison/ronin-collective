@@ -1,3 +1,8 @@
+# Job C: navigation tidy
+- [x] Audited and removed 16 page-level back controls and repeated headings; dialog Close and calendar/pagination arrows retained.
+- [x] Centralized persisted section/inner-screen history and Header titles; duplicate destinations ignored, route deep links coalesced, tabs/filters excluded, empty history returns home.
+- [x] 235 affected tests passed; controlled EN/ES Orders flows at 360/390/768/1280/1440px show one Header arrow, retained confirmation/Undo and no overflow. Real signed-in checks blocked by absent requester account and refused test-user creation; no database changes.
+
 # Orders receipt safety
 - [x] Job A2: country-first intake, manual-only house choices, required plane resolution, scope-aware hydration/saves and property-based popup wording; backfilled 17 legacy flags without changing house selections, Chamomile remains the only plane item; reciprocal checks replace the house trigger and preserve RLS/RPC linking. 151 Orders tests and EN/ES controlled 360/390/768/1280/1440px checks passed; rollback checks passed with zero fixtures. Real signed-in save/reload blocked by missing self account and test-user creation refusal. Migration 0019 used because 0018 is already the receipt safety migration.
 - [x] Job B: PA UK-house plane badges, plane-only US stock grouping and bilingual library detail wording; 144 Orders tests and controlled EN/ES 360/390/768/1280/1440px checks passed with no overflow. Form/database unchanged. Real signed-in PA/Library verification blocked by account absence and test-user creation refusal.

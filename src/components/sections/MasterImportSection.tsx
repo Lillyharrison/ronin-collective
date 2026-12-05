@@ -74,9 +74,6 @@ export function MasterImportSection() {
             <FileSpreadsheet size={20} className="text-gold" />
           </div>
           <div>
-            <h2 className="text-cream font-semibold text-sm">
-              {language === "es" ? "Importación Maestra" : "Master Import"}
-            </h2>
             <p className="text-cream/50 text-[0.6875rem]">
               {language === "es" ? "Carga masiva de tareas vía CSV · Impulsado por Ronin AI" : "Bulk task upload via CSV · Powered by Ronin AI"}
             </p>

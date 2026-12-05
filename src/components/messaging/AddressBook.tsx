@@ -1,7 +1,8 @@
+import { useScreenTitle } from "@/contexts/NavigationContext";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { ArrowLeft, Search, Bot, Users, MessageCircle } from "lucide-react";
+import { Search, Bot, Users, MessageCircle } from "lucide-react";
 
 const AGENT_RONIN_ID = "agent-ronin";
 
@@ -29,6 +30,7 @@ export function AddressBook({ currentUserId, currentUserLevel, isMasterAdmin = f
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<"list" | "group">("list");
+  useScreenTitle(mode === "group" ? (language === "es" ? "Nuevo Grupo" : "New Group") : (language === "es" ? "Contactos" : "Contacts"));
   const [selectedForGroup, setSelectedForGroup] = useState<string[]>([]);
   const [groupName, setGroupName] = useState("");
   const [existingThreads, setExistingThreads] = useState<{ participant_ids: string[] }[]>([]);
@@ -97,14 +99,7 @@ export function AddressBook({ currentUserId, currentUserLevel, isMasterAdmin = f
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="px-4 py-3 border-b border-border bg-card flex items-center gap-3">
-        <button onClick={onBack} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
-          <ArrowLeft size={20} className="text-foreground" />
-        </button>
-        <h2 className="font-display text-xl text-foreground">
-          {mode === "group"
-            ? (language === "es" ? "Nuevo Grupo" : "New Group")
-            : (language === "es" ? "Contactos" : "Contacts")}
-        </h2>
+
       </div>
 
       {/* Mode toggle */}

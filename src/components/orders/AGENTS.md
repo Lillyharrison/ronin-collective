@@ -6,4 +6,6 @@
 - Request Library grouping (UK stock / All houses / US stock) is pure librarySections in requests/logic.ts over already-visible items; it never filters visibility.
 - Library availability and plane flags must be equal, enforced by reciprocal database checks; the shared intake form derives country sections only from selected houses, never changes house choices on toggle, blocks incomplete plane choices and clears out-of-scope values for every intake path.
 
-- Staff receipt screens separate waiting/ordered lists with ephemeral navigation and confirmation; receipt/undo RPCs enforce status, house access and undo eligibility server-side to prevent accidental receipt.
+- Staff receipt screens separate waiting/ordered lists with Header-only screen history and confirmation; receipt/undo RPCs enforce status, house access and undo eligibility server-side to prevent accidental receipt.
+
+- Orders inner views use the shared screen-history helper; one Header back restores one screen, route deep links retain their origin, and pipeline tabs/filters never push history.

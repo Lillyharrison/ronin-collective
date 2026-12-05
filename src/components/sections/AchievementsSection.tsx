@@ -86,9 +86,6 @@ export function AchievementsSection() {
         <p className="text-cream/50 text-xs tracking-widest uppercase mb-1">
           {language === "es" ? "Tu Progreso" : "Your Progress"}
         </p>
-        <h1 className="font-display text-3xl text-cream mb-4">
-          {language === "es" ? "Logros" : "Achievements"}
-        </h1>
 
         <div className="grid grid-cols-4 gap-2">
           {[

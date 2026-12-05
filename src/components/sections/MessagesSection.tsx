@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePresence } from "@/hooks/usePresence";
 import { useThreads } from "@/hooks/useThreads";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { useNavigation, useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
 import { ThreadList } from "@/components/messaging/ThreadList";
 import { ChatView } from "@/components/messaging/ChatView";
 import { AddressBook } from "@/components/messaging/AddressBook";
@@ -18,9 +18,10 @@ export function MessagesSection() {
   const { language } = useLanguage();
   const { user } = useAuth();
   const { level, userId, isMasterAdmin, isPreviewing } = usePermissions();
-  const { setIsChatOpen, setTotalUnread, registerBackHandler } = useNavigation();
-  const [view, setView] = useState<View>("threads");
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const { setIsChatOpen, setTotalUnread, goBack } = useNavigation();
+  const [screen, setScreen] = useScreenState<{ view: View; threadId: string | null }>("messages", { view: "threads", threadId: null });
+  const view = screen.view;
+  const activeThreadId = screen.threadId;
   const [searchQuery, setSearchQuery] = useState("");
 
   // When a master admin is previewing another user, show that user's threads
@@ -43,38 +44,14 @@ export function MessagesSection() {
     setTotalUnread(total);
   }, [threads, setTotalUnread]);
 
-  // Register back handler when in chat or address-book sub-view
-  useEffect(() => {
-    if (view === "chat" || view === "address-book") {
-      registerBackHandler(() => {
-        if (view === "chat") {
-          setActiveThreadId(null);
-          setView("threads");
-        } else {
-          setView("threads");
-        }
-        return true;
-      });
-    } else {
-      registerBackHandler(null);
-    }
-    return () => { registerBackHandler(null); };
-  }, [view, registerBackHandler]);
-
-
-
-
-
   const activeThread = threads.find(t => t.id === activeThreadId);
 
   const handleSelectThread = (id: string) => {
-    setActiveThreadId(id);
-    setView("chat");
+    setScreen({ view: "chat", threadId: id });
   };
 
   const handleBack = () => {
-    setActiveThreadId(null);
-    setView("threads");
+    goBack();
   };
 
   const handleStartDM = async (contactId: string) => {
@@ -93,16 +70,14 @@ export function MessagesSection() {
         .select("id")
         .single();
       if (data) {
-        setActiveThreadId(data.id);
-        setView("chat");
+        setScreen({ view: "chat", threadId: data.id });
       }
       return;
     }
 
     const threadId = await createDM(contactId);
     if (threadId) {
-      setActiveThreadId(threadId);
-      setView("chat");
+      setScreen({ view: "chat", threadId });
     }
   };
 
@@ -121,12 +96,11 @@ export function MessagesSection() {
         .eq("id", threadId);
     }
     if (threadId) {
-      setActiveThreadId(threadId);
-      setView("chat");
+      setScreen({ view: "chat", threadId });
     }
   };
 
-  if (!currentUserId) return null;
+
 
   const isAgentThread = activeThread?.type === "system_ai" || activeThread?.title === AGENT_RONIN_TITLE;
 
@@ -140,6 +114,8 @@ export function MessagesSection() {
     return activeThread.participants.map(p => p.full_name || "?").join(", ");
   };
 
+  useScreenTitle(view === "chat" ? getThreadTitle() : view === "address-book" ? (language === "es" ? "Contactos" : "Contacts") : null);
+  if (!currentUserId) return null;
   return (
     <div className={view === "chat" ? "overflow-hidden" : "animate-fade-in"} style={view === "chat" ? { height: "calc(100dvh - var(--app-header-h, 3.5rem) - var(--push-banner-h, 0px) - var(--preview-banner-h, 0px))" } : undefined}>
       {view === "threads" && (
@@ -149,7 +125,7 @@ export function MessagesSection() {
           isAdmin={isMasterAdmin}
           activeThreadId={activeThreadId}
           onSelectThread={handleSelectThread}
-          onNewChat={() => setView("address-book")}
+          onNewChat={() => setScreen({ view: "address-book", threadId: null })}
           onDeleteThread={deleteThread}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -174,7 +150,7 @@ export function MessagesSection() {
           currentUserId={currentUserId}
           currentUserLevel={level}
           isMasterAdmin={isMasterAdmin}
-          onBack={() => setView("threads")}
+          onBack={goBack}
           onStartDM={handleStartDM}
           onCreateGroup={handleCreateGroup}
         />

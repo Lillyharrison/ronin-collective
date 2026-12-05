@@ -13,7 +13,8 @@ interface HeaderProps {
 
 export function Header({ title }: HeaderProps) {
   const { language, setLanguage, t } = useLanguage();
-  const { setSidebarOpen, canGoBack, goBack, activeSection } = useNavigation();
+  const { setSidebarOpen, canGoBack, goBack, activeSection, screenTitle } = useNavigation();
+  const displayedTitle = screenTitle ?? title;
   const [notifOpen, setNotifOpen] = useState(false);
   const unreadCount = useNotificationCount();
   const headerRef = useRef<HTMLElement>(null);
@@ -42,7 +43,7 @@ export function Header({ title }: HeaderProps) {
     });
     measure();
     return () => observer.disconnect();
-  }, [title]);
+  }, [displayedTitle]);
 
   return (
     <>
@@ -70,8 +71,8 @@ export function Header({ title }: HeaderProps) {
 
           {/* Center — absolutely positioned so it's always truly centred */}
           <div className="app-header-title absolute left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-none">
-            {title ? (
-              <h1 className="font-display text-xl text-cream tracking-wide">{title}</h1>
+            {displayedTitle ? (
+              <h1 className="font-display text-xl text-cream tracking-wide">{displayedTitle}</h1>
             ) : (
               <RoninWordmark height={18} />
             )}

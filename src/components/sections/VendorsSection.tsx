@@ -89,7 +89,6 @@ export function VendorsSection() {
       <div className="px-4 pt-4 pb-3 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold text-foreground">Vendors</h1>
             <p className="text-xs text-muted-foreground mt-0.5">{vendors.length} contacts</p>
           </div>
           <div className="flex items-center gap-2">

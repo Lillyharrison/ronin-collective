@@ -375,10 +375,6 @@ export function TasksSection() {
     return (
       <div className="animate-fade-in pb-6">
         <div className="bg-charcoal px-5 pt-6 pb-4 border-b border-charcoal-light">
-          <h1 className="font-display text-3xl text-cream leading-tight">
-            {isL ? "Tareas" : "Tasks"} <span className="text-gold">&</span>{" "}
-            {isL ? "Asignaciones" : "Assignments"}
-          </h1>
           <p className="text-cream/40 text-xs mt-1 tracking-wide">
             {isL ? "Envía una tarea al equipo" : "Send a task to the team"}
           </p>
@@ -392,10 +388,6 @@ export function TasksSection() {
     <ContentTranslationScope texts={[...visibleLiveTasks,...(showDrafts?visibleDraftTasks:[])].flatMap(t=>[t.title_es?.trim()?"":t.title_en,t.description_es?.trim()?"":t.description_en??""])}><div className="animate-fade-in pb-6">
       {/* Header */}
       <div className="bg-charcoal px-5 pt-6 pb-4 border-b border-charcoal-light">
-        <h1 className="font-display text-3xl text-cream leading-tight">
-          {isL ? "Tareas" : "Tasks"} <span className="text-gold">&</span>{" "}
-          {isL ? "Asignaciones" : "Assignments"}
-        </h1>
         <p className="text-cream/40 text-xs mt-1 tracking-wide">
           {isL ? "Kanban en tiempo real" : "Real-time estate task board"}
         </p>

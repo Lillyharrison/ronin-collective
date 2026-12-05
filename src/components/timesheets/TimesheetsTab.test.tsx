@@ -1,7 +1,9 @@
-import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react";
+import * as awaitReact from "react";
+import { act, render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, it, expect, vi } from "vitest";
 const m = vi.hoisted(() => ({
+  back: (() => {}) as () => void,
   admin: true,
   pending: "mercy" as string | null,
   clear: vi.fn(),
@@ -21,7 +23,9 @@ vi.mock("@/hooks/usePermissions", () => ({
     isMasterAdmin: false,
   }),
 }));
-vi.mock("@/contexts/NavigationContext", () => ({
+vi.mock("@/contexts/NavigationContext", async () => ({
+  useScreenTitle: vi.fn(),
+  useScreenState: (key: string, initial: any) => { const React = awaitReact; const pair = React.useState(initial); m.back = () => pair[1](initial); return pair; },
   useNavigation: () => ({
     pendingTimesheetStaffId: m.pending,
     setPendingTimesheetStaffId: m.clear,
@@ -129,6 +133,7 @@ const show = () =>
     </QueryClientProvider>,
   );
 describe("timesheet pending targets", () => {
+  it("has no duplicate Timesheets back button",()=>{m.pending=null;show();expect(screen.queryByRole("button",{name:/^(Timesheets|Hojas de horas|Back|Volver)$/})).toBeNull();});
   it("opens the notified person on their most recent waiting month", async () => {
     show();
     expect(await screen.findByText("mercy:2026-09-01")).toBeInTheDocument();
@@ -151,7 +156,7 @@ describe("timesheet pending targets", () => {
     const person = await screen.findByRole("button", { name: /Review person/ });
     fireEvent.click(person);
     expect(await screen.findByText(/^review:\d{4}-\d{2}-01$/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Timesheets" }));
+    act(() => m.back());
     expect(await screen.findByRole("button", { name: /Review person/ })).toBeInTheDocument();
   });
 });

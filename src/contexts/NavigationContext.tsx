@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useRef, useEffect, ReactNode, useCallback } from "react";
+import { createContext, useContext, useState, useRef, useEffect, ReactNode, useCallback, useLayoutEffect, Dispatch, SetStateAction } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
 export type ActiveTab = "home" | "property" | "maintenance" | "messages" | "profile";
@@ -73,12 +73,20 @@ const TAB_MAP: Partial<Record<ActiveSection, ActiveTab>> = {
 };
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-interface HistoryEntry {
+export interface HistoryEntry {
   section: ActiveSection;
   propertyId: string | null;
+  subScreen?: Record<string, unknown>;
+  search?: string;
 }
 
 interface NavigationContextType {
+  subScreen: Record<string, unknown>;
+  screenTitle: string | null;
+  registerScreenTitle: (title: string | null) => void;
+  openSubScreen: (screen: Record<string, unknown> | string, options?: { replace?: boolean }) => void;
+  closeSubScreen: () => void;
+  navigateTo: (path: string, options?: { replace?: boolean }) => void;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   activeSection: ActiveSection;
@@ -133,6 +141,12 @@ interface NavigationContextType {
 }
 
 const NavigationContext = createContext<NavigationContextType>({
+  subScreen: {},
+  screenTitle: null,
+  registerScreenTitle: () => {},
+  openSubScreen: () => {},
+  closeSubScreen: () => {},
+  navigateTo: () => {},
   activeTab: "home",
   setActiveTab: () => {},
   activeSection: "dashboard",
@@ -187,31 +201,14 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const activeTab: ActiveTab = TAB_MAP[activeSection] ?? "home";
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [checklistDetailId, setChecklistDetailId] = useState<string | null>(
-    () => sessionStorage.getItem("nav:checklistDetailId") || null
-  );
-  const [checklistDetailPropId, setChecklistDetailPropId] = useState<string | null>(
-    () => sessionStorage.getItem("nav:checklistDetailPropId") || null
-  );
-  const [careGuideDetailId, setCareGuideDetailId] = useState<string | null>(
-    () => sessionStorage.getItem("nav:careGuideDetailId") || null
-  );
-
-  // Persist detail panel state across refreshes
-  useEffect(() => {
-    if (checklistDetailId) sessionStorage.setItem("nav:checklistDetailId", checklistDetailId);
-    else sessionStorage.removeItem("nav:checklistDetailId");
-  }, [checklistDetailId]);
-  useEffect(() => {
-    if (checklistDetailPropId) sessionStorage.setItem("nav:checklistDetailPropId", checklistDetailPropId);
-    else sessionStorage.removeItem("nav:checklistDetailPropId");
-  }, [checklistDetailPropId]);
-  useEffect(() => {
-    if (careGuideDetailId) sessionStorage.setItem("nav:careGuideDetailId", careGuideDetailId);
-    else sessionStorage.removeItem("nav:careGuideDetailId");
-  }, [careGuideDetailId]);
+  const restored = useRef<HistoryEntry | null>(readStoredScreen(location.pathname));
+  const [subScreen, setSubScreen] = useState<Record<string, unknown>>(restored.current?.subScreen ?? legacyDetailScreen());
+  const checklistDetailId = typeof subScreen.checklist === "string" ? subScreen.checklist : null;
+  const checklistDetailPropId = typeof subScreen.checklistProperty === "string" ? subScreen.checklistProperty : null;
+  const careGuideDetailId = typeof subScreen.careGuide === "string" ? subScreen.careGuide : null;
+  const [screenTitle, registerScreenTitle] = useState<string | null>(null);
   const [targetPropertyId, setTargetPropertyId] = useState<string | null>(null);
-  const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
+  const [activePropertyId, setActivePropertyId] = useState<string | null>(restored.current?.propertyId ?? null);
   const [checklistsForPropertyId, setChecklistsForPropertyId] = useState<string | null>(null);
   const [pendingMaintenanceIssueId, setPendingMaintenanceIssueIdState] = useState<string | null>(null);
   const pendingMaintenanceIssueIdRef = useRef<string | null>(null);
@@ -226,16 +223,52 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const [maintenanceReturnSection, setMaintenanceReturnSection] = useState<ActiveSection | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [totalUnread, setTotalUnread] = useState(0);
-  // In-memory breadcrumb stack for the back button (sections only, not browser history)
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
-
-  // Local back handler registered by individual sections (e.g. for in-section sub-views)
+  const [history, setHistory] = useState<HistoryEntry[]>(() => readStoredHistory());
+  const historyRef = useRef(history);
+  const replaceRouteRef = useRef(false);
+  const current = useRef<HistoryEntry>({ section: activeSection, propertyId: activePropertyId, subScreen, search: location.search });
   const localBackHandlerRef = useRef<(() => boolean) | null>(null);
-
-  const registerBackHandler = useCallback((handler: (() => boolean) | null) => {
+  const [hasLocalHandler, setHasLocalHandler] = useState(false);
+  const registerBackHandlerWithState = useCallback((handler: (() => boolean) | null) => {
     localBackHandlerRef.current = handler;
+    setHasLocalHandler(handler !== null);
   }, []);
-
+  const persist = useCallback((entry: HistoryEntry, stack: HistoryEntry[]) => {
+    current.current = entry;
+    historyRef.current = stack;
+    setHistory(stack);
+    setSubScreen(entry.subScreen ?? {});
+    setActivePropertyId(entry.propertyId);
+    sessionStorage.setItem("nav:screen", JSON.stringify(entry));
+    sessionStorage.setItem("nav:history", JSON.stringify(stack));
+    ["nav:checklistDetailId", "nav:checklistDetailPropId", "nav:careGuideDetailId"].forEach(k => sessionStorage.removeItem(k));
+  }, []);
+  const transition = useCallback((next: HistoryEntry, replace = false) => {
+    const previous = current.current;
+    if (sameScreen(previous, next)) { persist(next, historyRef.current); return; }
+    const stack = replace ? historyRef.current : [...historyRef.current, previous].slice(-100);
+    registerScreenTitle(null);
+    localBackHandlerRef.current = null;
+    setHasLocalHandler(false);
+    persist(next, stack);
+  }, [persist]);
+  // Router links and context navigation share this observer, so a compound deep link is one step.
+  useLayoutEffect(() => {
+    const previous = current.current;
+    const sectionChanged = previous.section !== activeSection;
+    const routeChanged = routeScreen(previous.section, previous.search ?? "") !== routeScreen(activeSection, location.search);
+    if (sectionChanged || routeChanged) {
+      transition({ section: activeSection, propertyId: activePropertyId, search: location.search, subScreen: {} }, replaceRouteRef.current);
+      replaceRouteRef.current = false;
+    } else if (previous.search !== location.search || previous.propertyId !== activePropertyId) {
+      persist({ ...previous, search: location.search, propertyId: activePropertyId }, historyRef.current);
+    }
+  }, [activeSection, location.search, activePropertyId, transition, persist]);
+  const openSubScreen = useCallback((screen: Record<string, unknown> | string, options?: { replace?: boolean }) => {
+    if (typeof screen === "string") { replaceRouteRef.current = options?.replace ?? false; navigate(screen); return; }
+    transition({ ...current.current, subScreen: screen }, options?.replace);
+  }, [transition, navigate]);
+  const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => { setSidebarOpen(false); replaceRouteRef.current = options?.replace ?? false; navigate(path, { replace: options?.replace }); }, [navigate]);
   const setPendingMaintenanceIssueId = (id: string | null) => {
     pendingMaintenanceIssueIdRef.current = id;
     setPendingMaintenanceIssueIdState(id);
@@ -252,19 +285,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   };
 
   const setActiveSection = useCallback((section: ActiveSection) => {
-    const path = SECTION_TO_PATH[section] ?? "/";
-    setHistory(prev => [...prev, { section: activeSection, propertyId: activePropertyId }].slice(-20));
-    setChecklistDetailId(null);
-    setSidebarOpen(false);
-    // Clear any registered local back handler when navigating to a new section
-    localBackHandlerRef.current = null;
-    // Preserve activePropertyId for sections that use it as a deep-link filter
-    const PROPERTY_FILTERED_SECTIONS: ActiveSection[] = ["maintenance", "tasks", "manuals", "checklists", "calendar", "orders"];
-    if (section !== "property" && !PROPERTY_FILTERED_SECTIONS.includes(section)) {
-      setActivePropertyId(null);
-    }
-    navigate(path);
-  }, [navigate, activeSection, activePropertyId]);
+    // Re-selecting the current section is not a new screen and must retain its inner view.
+    if (section === current.current.section) { setSidebarOpen(false); return; }
+    const filtered: ActiveSection[] = ["property", "maintenance", "tasks", "manuals", "checklists", "calendar", "orders"];
+    if (!filtered.includes(section)) setActivePropertyId(null);
+    navigateTo(SECTION_TO_PATH[section]);
+  }, [navigateTo]);
 
   const setActiveTab = useCallback((tab: ActiveTab) => {
     const sectionMap: Record<ActiveTab, ActiveSection> = {
@@ -277,63 +303,30 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     setActiveSection(sectionMap[tab]);
   }, [setActiveSection]);
 
-  const openCareGuideDetail = (templateId: string) => {
-    setHistory(prev => [...prev, { section: activeSection, propertyId: activePropertyId }].slice(-20));
-    setCareGuideDetailId(templateId);
-  };
-
-  const closeCareGuideDetail = () => {
-    setCareGuideDetailId(null);
-    setHistory(h => h.slice(0, -1));
-  };
-
   const goBack = useCallback(() => {
-    // 1. Let section-local handler go first (e.g. property detail, member panel, chat view)
-    if (localBackHandlerRef.current) {
-      const handled = localBackHandlerRef.current();
-      if (handled) return;
-    }
-    // 2. Care guide detail (manuals section sub-view)
-    if (careGuideDetailId) { setCareGuideDetailId(null); return; }
-    // 3. Checklist detail
-    if (checklistDetailId) { setChecklistDetailId(null); setChecklistDetailPropId(null); return; }
-    // 4. Pop navigation history stack
-    if (history.length > 0) {
-      const prev = history[history.length - 1];
-      setHistory(h => h.slice(0, -1));
-      if (prev.propertyId !== undefined) {
-        setActivePropertyId(prev.propertyId);
-        if (prev.propertyId) setTargetPropertyId(prev.propertyId);
-      }
-      navigate(SECTION_TO_PATH[prev.section] ?? "/");
-      return;
-    }
-    // 5. Fall back to browser history
-    navigate(-1);
-  }, [careGuideDetailId, checklistDetailId, history, navigate]);
-
-  const openChecklistDetail = (templateId: string, propertyId: string | null) => {
-    setHistory(prev => [...prev, { section: activeSection, propertyId: activePropertyId }].slice(-20));
-    setChecklistDetailId(templateId);
-    setChecklistDetailPropId(propertyId);
-  };
-
-  const closeChecklistDetail = () => { goBack(); };
-
-  // canGoBack is true if there's anything to go back to — including a registered local handler
-  const [hasLocalHandler, setHasLocalHandler] = useState(false);
-
-  // We can't reactively read a ref, so we expose a setter that sections call
-  const registerBackHandlerWithState = useCallback((handler: (() => boolean) | null) => {
-    localBackHandlerRef.current = handler;
-    setHasLocalHandler(handler !== null);
-  }, []);
-
-  const canGoBack = hasLocalHandler || history.length > 0 || !!checklistDetailId || !!careGuideDetailId;
+    // Compatibility is limited to unconverted screens and transient dialog dismissal.
+    if (localBackHandlerRef.current?.()) return;
+    const stack = historyRef.current;
+    const previous = stack[stack.length - 1] ?? { section: "dashboard" as ActiveSection, propertyId: null, subScreen: {}, search: "" };
+    localBackHandlerRef.current = null;
+    setHasLocalHandler(false);
+    registerScreenTitle(null);
+    persist(previous, stack.slice(0, -1));
+    navigate(SECTION_TO_PATH[previous.section] + (previous.search ?? ""), { replace: true });
+  }, [navigate, persist]);
+  const openCareGuideDetail = useCallback((id: string) => openSubScreen({ ...current.current.subScreen, careGuide: id }), [openSubScreen]);
+  const openChecklistDetail = useCallback((id: string, propertyId: string | null) => openSubScreen({ ...current.current.subScreen, checklist: id, checklistProperty: propertyId }), [openSubScreen]);
+  const canGoBack = activeSection !== "dashboard" || hasLocalHandler || history.length > 0;
 
   return (
     <NavigationContext.Provider
       value={{
+        subScreen,
+        screenTitle,
+        registerScreenTitle,
+        openSubScreen,
+        closeSubScreen: goBack,
+        navigateTo,
         activeTab,
         setActiveTab,
         activeSection,
@@ -343,10 +336,10 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         checklistDetailId,
         checklistDetailPropId,
         openChecklistDetail,
-        closeChecklistDetail,
+        closeChecklistDetail: goBack,
         careGuideDetailId,
         openCareGuideDetail,
-        closeCareGuideDetail,
+        closeCareGuideDetail: goBack,
         targetPropertyId,
         setTargetPropertyId,
         activePropertyId,
@@ -384,3 +377,42 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 }
 
 export const useNavigation = () => useContext(NavigationContext);
+
+
+function routeScreen(section: ActiveSection, search: string) {
+  const q = new URLSearchParams(search);
+  const keys = section === "orders" ? ["more", "view", "list", "order"] : section === "meet-team" ? ["view"] : [];
+  return section + keys.map(k => { const value = q.get(k) ?? ""; return `${k}=${k === "view" && (value === "home" || value === "requests") ? "" : value}`; }).join("&");
+}
+export function sameScreen(a: HistoryEntry, b: HistoryEntry) {
+  return a.section === b.section && a.propertyId === b.propertyId && routeScreen(a.section, a.search ?? "") === routeScreen(b.section, b.search ?? "") && JSON.stringify(a.subScreen ?? {}) === JSON.stringify(b.subScreen ?? {});
+}
+function readStoredScreen(path: string): HistoryEntry | null {
+  try { const entry = JSON.parse(sessionStorage.getItem("nav:screen") ?? "null"); return entry && entry.section === pathToSection(path) ? entry : null; } catch { return null; }
+}
+function readStoredHistory(): HistoryEntry[] {
+  try { const stack = JSON.parse(sessionStorage.getItem("nav:history") ?? "[]"); return Array.isArray(stack) ? stack.filter(e => e && e.section in SECTION_TO_PATH).slice(-100) : []; } catch { return []; }
+}
+function legacyDetailScreen(): Record<string, unknown> {
+  const checklist = sessionStorage.getItem("nav:checklistDetailId");
+  const careGuide = sessionStorage.getItem("nav:careGuideDetailId");
+  return checklist ? { checklist, checklistProperty: sessionStorage.getItem("nav:checklistDetailPropId") } : careGuide ? { careGuide } : {};
+}
+/** Screen state is restored by history; filters, tabs and forms must use ordinary local state. */
+export function useScreenState<T>(key: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
+  const nav = useNavigation();
+  const value = (key in nav.subScreen ? nav.subScreen[key] : initial) as T;
+  const latest = useRef({ nav, value }); latest.current = { nav, value };
+  const setValue = useCallback((update: SetStateAction<T>) => {
+    const { nav: n, value: v } = latest.current;
+    const next = typeof update === "function" ? (update as (old: T) => T)(v) : update;
+    const screen = { ...n.subScreen };
+    if (JSON.stringify(next) === JSON.stringify(initial)) delete screen[key]; else screen[key] = next;
+    n.openSubScreen(screen);
+  }, [key, initial]);
+  return [value, setValue];
+}
+export function useScreenTitle(title: string | null | undefined) {
+  const { registerScreenTitle, activeSection, subScreen } = useNavigation();
+  useEffect(() => { if (title === undefined) return; registerScreenTitle(title); return () => registerScreenTitle(null); }, [title, activeSection, subScreen, registerScreenTitle]);
+}

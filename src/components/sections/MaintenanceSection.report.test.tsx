@@ -1,3 +1,4 @@
+import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ manage: true, language: "en", export: vi.fn(), baseline: vi.fn(), refetch: vi.fn(), generated: true }));
@@ -8,7 +9,7 @@ const issues = [
 vi.mock("@/components/EntryAcknowledgement", () => ({ EntryAcknowledgement: () => null }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ userId: "tester", isMasterAdmin: true, assignedPropertyIds: [], canAdd: () => false, canEdit: () => m.manage }) }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ language: m.language, t: (key: string) => key }) }));
-vi.mock("@/contexts/NavigationContext", () => ({ useNavigation: () => ({ pendingMaintenanceIssueIdRef: { current: null }, pendingPlannedMaintenanceEntryIdRef: { current: null } }) }));
+vi.mock("@/contexts/NavigationContext", () => ({ useScreenTitle: vi.fn(), useScreenState: (_key: string, initial: any) => React.useState(initial), useNavigation: () => ({ pendingMaintenanceIssueIdRef: { current: null }, pendingPlannedMaintenanceEntryIdRef: { current: null } }) }));
 vi.mock("@/hooks/useMaintenanceIssues", () => ({ useMaintenanceIssues: () => ({ issues, categories: [], loading: false, fetchIssues: vi.fn() }) }));
 vi.mock("@/hooks/usePlannedMaintenance", () => ({ usePlannedMaintenance: () => ({ entries: [], refetch: vi.fn() }) }));
 vi.mock("@/hooks/useEntryTranslation", () => ({ useBatchTranslation: (_l: string, items: unknown[]) => ({ items }) }));
@@ -30,6 +31,7 @@ function mount() {
 }
 it("resets all selected on open, disables empty download, and exports only checked entries in existing order", async () => {
   const dialog = mount();
+  fireEvent.click(dialog.getByRole("checkbox", { name: "This is the weekly family report" }));
   expect(dialog.getAllByRole("checkbox").slice(1).every(box => box.getAttribute("data-state") === "checked")).toBe(true);
   fireEvent.click(dialog.getByRole("button", { name: "Select none" }));
   expect(dialog.getByRole("button", { name: "Download PDF" })).toBeDisabled();
@@ -44,7 +46,6 @@ it("resets all selected on open, disables empty download, and exports only check
 });
 it("sets the weekly baseline only after successful PDF generation", async () => {
   const dialog = mount();
-  fireEvent.click(dialog.getByRole("checkbox", { name: "This is the weekly family report" }));
   m.export.mockResolvedValueOnce(false);
   fireEvent.click(dialog.getByRole("button", { name: "Download PDF" }));
   await waitFor(() => expect(m.export).toHaveBeenCalledTimes(1));

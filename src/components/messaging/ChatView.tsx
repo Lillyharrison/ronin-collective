@@ -1,3 +1,4 @@
+import { useScreenTitle } from "@/contexts/NavigationContext";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useMessages } from "@/hooks/useMessages";
@@ -8,7 +9,7 @@ import { ChatInfoPanel } from "./ChatInfoPanel";
 import { format, isToday, isYesterday } from "date-fns";
 import { es } from "date-fns/locale";
 import {
-  ArrowLeft, Send, Loader2, Camera, Mic, MicOff,
+  Send, Loader2, Camera, Mic, MicOff,
   Users, Bot, User, Plus, Image, ScanSearch, Smile, Search, X, ChevronUp,
   Share2,
 } from "lucide-react";
@@ -63,6 +64,7 @@ export function ChatView({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [localTitle, setLocalTitle] = useState(threadTitle);
+  useScreenTitle(localTitle);
   const visionInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
@@ -443,16 +445,13 @@ export function ChatView({
 
       {/* ── Sticky chat sub-header — stays pinned inside the flex column ── */}
       <div className={`flex-shrink-0 ${CHAT_HEADER_H} z-40 px-3 border-b border-border bg-card flex items-center gap-3`}>
-        <button onClick={onBack} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
-          <ArrowLeft size={20} className="text-foreground" />
-        </button>
         {getHeaderAvatar()}
         {/* Tappable name area — opens info panel */}
         <button
           className="flex-1 min-w-0 text-left"
           onClick={() => setShowInfoPanel(true)}
         >
-          <p className="text-sm font-semibold text-foreground truncate">{localTitle}</p>
+
           <p className="text-[0.625rem] text-muted-foreground">
             {isAgentThread
               ? (language === "es" ? "Agente IA · En línea" : "AI Agent · Online")

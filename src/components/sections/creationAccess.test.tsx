@@ -1,9 +1,10 @@
+import * as React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ add: false, manage: false }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ userId: "tester", isAdmin: false, isMasterAdmin: false, isManager: true, isFamily: false, assignedPropertyIds: [], loading: false, canAdd: () => m.add, canEdit: () => m.manage }) }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ language: "en", t: (key: string) => key }) }));
-vi.mock("@/contexts/NavigationContext", () => ({ useNavigation: () => ({ pendingTaskIdRef: { current: null }, pendingMaintenanceIssueIdRef: { current: null }, pendingPlannedMaintenanceEntryIdRef: { current: null }, setPendingTaskId: vi.fn(), registerBackHandler: vi.fn() }) }));
+vi.mock("@/contexts/NavigationContext", () => ({ useScreenTitle: vi.fn(), useScreenState: (_key: string, initial: any) => React.useState(initial), useNavigation: () => ({ pendingTaskIdRef: { current: null }, pendingMaintenanceIssueIdRef: { current: null }, pendingPlannedMaintenanceEntryIdRef: { current: null }, setPendingTaskId: vi.fn(), registerBackHandler: vi.fn() }) }));
 vi.mock("@/hooks/useAssignableProfileIds", () => ({ useAssignableProfileIds: () => null }));
 vi.mock("@/hooks/useMaintenanceIssues", () => ({ useMaintenanceIssues: () => ({ issues: [], categories: [], loading: false, fetchIssues: vi.fn() }) }));
 vi.mock("@/hooks/usePlannedMaintenance", () => ({ usePlannedMaintenance: () => ({ entries: [], loading: false, refetch: vi.fn() }) }));

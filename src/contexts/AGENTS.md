@@ -1,0 +1,1 @@
+- Navigation uses one Header back control and a persisted {section, propertyId, subScreen, search} stack; only changed screens push once, tabs/filters never push, Back restores one entry or dashboard, and legacy handlers only unwind unconverted views or dialogs so deep links retain their origin.

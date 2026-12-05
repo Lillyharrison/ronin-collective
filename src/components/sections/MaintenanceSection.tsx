@@ -29,7 +29,7 @@ import { fetchIssueForDetail } from "@/lib/fetchIssueForDetail";
 import { cn } from "@/lib/utils";
 import { notifySection, notifyUsers } from "@/lib/notifySection";
 import { notifyRepairCreated, repairNoticeBody } from "@/lib/maintenanceNotifications";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { useNavigation, useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
 import { format, parseISO } from "date-fns";
 import { useBatchTranslation } from "@/hooks/useEntryTranslation";
 import { sortProperties } from "@/hooks/useScopedProperties";
@@ -247,7 +247,8 @@ export function MaintenanceSection() {
   ];
 
   // Toggle between the active kanban and the resolved-only archive view
-  const [showResolved, setShowResolved] = useState(false);
+  const [showResolved, setShowResolved] = useScreenState("resolvedRepairs", false);
+  useScreenTitle(showResolved ? (language === "es" ? "Reparaciones resueltas" : "Resolved repairs") : null);
   // When in the resolved view, optionally include archived items (default: hidden, excluded from PDF)
   const [showArchived, setShowArchived] = useState(false);
   const [dragOverCol, setDragOverCol] = useState<IssueStatus | null>(null);
@@ -598,7 +599,6 @@ export function MaintenanceSection() {
       <div className="animate-fade-in px-4 py-4">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="font-display text-xl text-foreground">{t("maintenance")}</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {openIssues.length} {openIssues.length !== 1 ? t("openIssuesPlural") : t("openIssues")}
             </p>
@@ -659,7 +659,6 @@ export function MaintenanceSection() {
       <div className="animate-fade-in px-4 py-4">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="font-display text-xl text-foreground">{t("maintenance")}</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {openCount} {openCount !== 1 ? t("openIssuesPlural") : t("openIssues")}
             </p>
@@ -751,15 +750,11 @@ export function MaintenanceSection() {
       <div className="px-4 pt-4 pb-3 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-display text-xl text-foreground">{t("maintenance")}</h2>
             {activeTab === "repairs" && (
               <p className="text-xs text-muted-foreground mt-0.5">
                 {showResolved ? (
                   <>
                     {displayIssues.filter(i => i.status === "resolved" || i.status === "archived").length} {isL ? "resueltos" : "resolved"}
-                    <button onClick={() => setShowResolved(false)} className="ml-2 text-gold hover:underline font-semibold">
-                      ← {isL ? "Volver a activos" : "Back to active"}
-                    </button>
                     <button
                       onClick={() => setShowArchived(v => !v)}
                       className={cn(

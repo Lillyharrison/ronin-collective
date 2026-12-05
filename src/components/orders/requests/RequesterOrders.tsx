@@ -4,11 +4,11 @@ import './requests.css';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, Grid2X2, ClipboardList, Truck, MapPin, Package, X, ChevronDown, MoreHorizontal } from 'lucide-react';
+import { Camera, Grid2X2, ClipboardList, Truck, MapPin, Package, X, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useNavigation } from '@/contexts/NavigationContext';
+import { useNavigation, useScreenState, useScreenTitle } from '@/contexts/NavigationContext';
 import { useScopedProperties } from '@/hooks/useScopedProperties';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,16 +29,17 @@ export function RequestThumbnail({ row, library, onClick }: {row:HouseRequest;li
 export function RequesterOrders({ management = false, onExit, onMore, moreCount = 0 }: { management?: boolean; onExit?:()=>void; onMore?:()=>void; moreCount?:number }) {
   const { userId, canAdd, canEdit } = usePermissions(); const canRequest = canAdd("orders"); const { language } = useLanguage(); const es=language==='es';
   const {properties,loading:housesLoading}=useScopedProperties(); const [params,setParams]=useSearchParams();
-  const {registerBackHandler,activePropertyId,setActivePropertyId}=useNavigation();
+  const {registerBackHandler,activePropertyId,setActivePropertyId,openSubScreen}=useNavigation();
   const [chosen,setChosen]=useState(()=>activePropertyId ?? params.get('house') ?? (userId ? localStorage.getItem(`request-house:${userId}`) : null));
   const house=properties.find(p=>p.id===chosen) ?? properties[0];
   const initial = params.get('view');
-  const [view,setView]=useState<RequestView>((initial==='request'&&canRequest)||initial==='library'||initial==='list'||initial==='way' ? initial : params.has('order') ? 'way' : management && canRequest ? 'request' : 'home');
-  useEffect(()=>{if(view==='request'&&!canRequest)setView('home');},[view,canRequest]);
-  const [wayList,setWayList]=useState<'ordered'|'waiting'|null>(null);
+  const view:RequestView = (initial==='request'&&canRequest)||initial==='library'||initial==='list'||initial==='way' ? initial : params.has('order') ? 'way' : management && canRequest ? 'request' : 'home';
+  const [wayList,setWayList]=useScreenState<'ordered'|'waiting'|null>('orderWayList',null);
+  const labels={home:es?'Pedidos':'Orders',request:es?'Pedir':'Request',library:es?'Biblioteca':'Library',list:es?'Mi lista':'My list',way:es?'En camino':'On the way'};
+  useScreenTitle(wayList&&view==='way' ? wayList==='ordered'?(es?'Pedido':'Ordered'):(es?'Esperando a ser pedido':'Waiting to be ordered') : view==='home'?null:labels[view]);
   const [receiving,setReceiving]=useState<{rows:HouseRequest[];all:boolean}|null>(null);
   const receiptLock=useRef(false);
-  useEffect(()=>{setWayList(null);setReceiving(null);},[view,house?.id]);
+  useEffect(()=>{setReceiving(null);},[view,house?.id]);
   const [picker,setPicker]=useState(false); const [search,setSearch]=useState(''); const [category,setCategory]=useState('');
   const [editing,setEditing]=useState<HouseRequest|null>(null); const [adding,setAdding]=useState<RequestLibraryItem|null>(null);
   const [sendingList,setSendingList]=useState(false); const [sendError,setSendError]=useState('');
@@ -50,9 +51,9 @@ export function RequesterOrders({ management = false, onExit, onMore, moreCount 
   const text=(s:string|null|undefined)=>content.text(photoRequestName(s??"",es));
   useEffect(()=>{if(activePropertyId)setActivePropertyId(null);},[]);
   useEffect(()=>{if(house && userId){localStorage.setItem(`request-house:${userId}`,house.id);}},[house?.id,userId]);
-  useEffect(()=>{const h=params.get('house');if(h)setChosen(h); const v=params.get('view'); if(v==='request'||v==='library'||v==='list'||v==='way')setView(v==='request'&&!canRequest?'home':v); else if(params.has('order'))setView('way');},[params,canRequest]);
-  const go=(v:RequestView)=>{if(v==='request'&&!canRequest)return;setWayList(null);setView(v); const q=new URLSearchParams(params);q.delete('order');q.set('view',v);setParams(q,{replace:true});};
-  useEffect(()=>{registerBackHandler(()=>{if(receiptLock.current)return true;if(receiving){setReceiving(null);return true;}if(adding||editing||removing||picker||sendingList){setAdding(null);setEditing(null);setRemoving(null);setPicker(false);setSendingList(false);return true;}if(view==='way'&&wayList){setWayList(null);return true;}if(view!=='home'){if(management)onExit?.();else go('home');return true;}return false;});return()=>registerBackHandler(null);},[view,wayList,receiving,adding,editing,removing,picker,sendingList,registerBackHandler]);
+  useEffect(()=>{const h=params.get('house');if(h)setChosen(h);},[params]);
+  const go=(v:RequestView)=>{if(v==='request'&&!canRequest)return; const q=new URLSearchParams(params);q.delete('order');q.set('view',v);openSubScreen('/orders?' + q.toString());};
+  useEffect(()=>{registerBackHandler(()=>{if(receiptLock.current)return true;if(receiving){setReceiving(null);return true;}if(adding||editing||removing||picker||sendingList){setAdding(null);setEditing(null);setRemoving(null);setPicker(false);setSendingList(false);return true;}return false;});return()=>registerBackHandler(null);},[receiving,adding,editing,removing,picker,sendingList,registerBackHandler]);
   const orderIds=[...new Set(data.rows.map(r=>r.order_id).filter((id):id is string=>!!id))];
   const orders=useQuery({queryKey:['request-orders',userId,house?.id,orderIds],enabled:!!house && !!orderIds.length,queryFn:async()=>{
     const {data:rows,error}=await supabase.from('orders').select(REQUEST_ORDER_COLUMNS).in('id',orderIds).limit(orderIds.length);if(error)throw error;return rows as unknown as Order[];
@@ -72,21 +73,19 @@ export function RequesterOrders({ management = false, onExit, onMore, moreCount 
     catch{toast.error(es?'No se pudo confirmar. Vuelve a intentarlo.':'Could not confirm. Please try again.');}
     finally{receiptLock.current=false;setBusy(false);}
   };
-  const back=()=>{if(busy)return;if(view==='way'&&wayList){setWayList(null);return;}management?onExit?.():go('home');};
   const remove=async()=>{if(!removing||!canChangeRequest(removing,userId)||busy)return;setBusy(true);try{const{data:row,error}=await supabase.from('shopping_list_items').delete().eq('id',removing.id).eq('created_by',userId).eq('status',removing.status).select('id').single();if(error||!row)throw error;await data.refresh();setRemoving(null);}catch{toast.error(es?'No se pudo quitar. Vuelve a intentarlo.':'Could not remove. Please try again.');}finally{setBusy(false);}};
-  const labels={home:es?'Pedidos':'Orders',request:es?'Pedir':'Request',library:es?'Biblioteca':'Library',list:es?'Mi lista':'My list',way:es?'En camino':'On the way'};
   if(housesLoading)return <p className="p-5">{es?'Cargando…':'Loading…'}</p>;
   if(!house||!userId)return <p className="p-5 text-muted-foreground">{es?'Aún no tienes una casa asignada.':'No house is assigned to you yet.'}</p>;
   const list=ownDrafts(data.rows,house.id,userId);
   const sendList=async()=>{if(busy)return;setBusy(true);setSendError('');try{const{data:result,error}=await supabase.rpc('send_request_list',sendListArgs(house.id));if(error||!result)throw error;await data.refresh();setSendingList(false);toast.success(es?'Enviado. La PA tiene tu lista.':'Sent. The PA has your list.');go('way');}catch{setSendError(es?'No se pudo enviar. Tu lista sigue aquí. Comprueba tu conexión y reintenta.':'Could not send. Your list is still here. Check your connection and retry.');}finally{setBusy(false);}};
   const titles=[['request',Camera,'text-gold bg-gold/10',es?'Haz una foto de lo que necesitas':'Take a photo of what you need'],['library',Grid2X2,'text-status-done bg-status-done/10',es?'Elige de la lista':'Pick it from the list'],['list',ClipboardList,'request-amber',es?'Revisa lo que añadiste':'Check what you added'],['way',Truck,'request-blue',es?'Mira lo que llega':'See what is arriving']] as const;
   return <div className="mx-auto w-full max-w-2xl lg:max-w-[1400px] lg:px-6 px-4 py-5 pb-28 text-base min-w-0">
-    <header className="requester-orders-header flex items-center justify-between gap-2 mb-6"><div className="flex items-center min-w-0 gap-2">{view!=='home'&&<Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={es?'Volver':'Back'} onClick={back}><ArrowLeft/></Button>}<h1 className="font-display text-3xl break-words">{labels[view]}</h1></div>
+    <header className="requester-orders-header flex items-center justify-between gap-2 mb-6"><div className="flex-1 min-w-0" />
       {view!=='request' && (properties.length>1 ? <Button variant="outline" className="min-h-11 h-auto whitespace-normal max-w-[55%] text-base" onClick={()=>setPicker(true)}><MapPin className="shrink-0"/><span className="break-words">{house.name}</span><ChevronDown className="shrink-0"/></Button> : <span className="text-gold flex items-center gap-2 max-w-[50%] break-words"><MapPin className="shrink-0" size={18}/>{house.name}</span>)}
     </header>
     <TranslationNotice value={content}/>
     {view==='home' ? <div className="mx-auto w-full max-w-[560px]"><div className="requester-order-tiles grid grid-cols-2 gap-3">{titles.filter(([key])=>key!=='request'||canRequest).map(([key,Icon,color,subtitle])=><Button key={key} variant="outline" className={`aspect-square h-auto w-full min-w-0 p-3 flex-col gap-3 whitespace-normal justify-center ${color}`} onClick={()=>go(key)}><Icon className="!h-10 !w-10 shrink-0"/><span className="text-xl font-display">{labels[key]}{(key==='list'||key==='way')&&<span className="ml-2 rounded-full bg-background px-2 text-base">{key==='list'?data.counts.draft:data.counts.way}</span>}</span><span className="text-sm font-normal leading-snug">{subtitle}</span></Button>)}</div>{onMore&&<Button variant="outline" className="mt-4 w-full min-h-12 text-lg gap-2" onClick={onMore}><MoreHorizontal className="shrink-0"/>{es?'Más':'More'}{moreCount>0&&<span aria-label={es?`${moreCount} listas esperando`:`${moreCount} lists waiting`} className="ml-1 rounded-full bg-gold text-charcoal px-2 text-base">{moreCount}</span>}</Button>}</div> : null}
-    {view==='request'&&canRequest&&<RequestScreen properties={properties} userId={userId} es={es} onSent={(urgent,propertyId)=>{setChosen(propertyId);void data.refresh();if(!urgent&&management){onExit?.();return;}const q=new URLSearchParams(params);q.delete('order');q.set('house',propertyId);q.set('view',urgent?'way':'home');setView(urgent?'way':'home');setParams(q,{replace:true});}}/>}
+    {view==='request'&&canRequest&&<RequestScreen properties={properties} userId={userId} es={es} onSent={(urgent,propertyId)=>{setChosen(propertyId);void data.refresh();if(!urgent&&management){onExit?.();return;}const q=new URLSearchParams(params);q.delete('order');q.set('house',propertyId);q.set('view',urgent?'way':'home');setParams(q,{replace:true});}}/>}
     {data.isError && view!=='request' && <div role="alert" className="my-4"><p>{es?'No se pudo cargar la lista.':'Could not load the list.'}</p><Button variant="outline" className="min-h-11" onClick={()=>{void data.refetch();}}>{es?'Reintentar':'Retry'}</Button></div>}
     {view==='library'&&<>
       <Input aria-label={es?'Buscar en biblioteca':'Search library'} placeholder={es?'Buscar':'Search'} className="text-base h-12" value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -106,7 +105,6 @@ export function RequesterOrders({ management = false, onExit, onMore, moreCount 
       <Button variant="outline" className="aspect-square h-auto min-h-44 min-w-0 flex-col gap-3 whitespace-normal text-xl" onClick={()=>setWayList('waiting')}><ClipboardList className="!h-10 !w-10"/>{es?'Esperando a ser pedido':'Waiting to be ordered'} ({data.rows.filter(r=>r.status==='requested').length})</Button>
     </div>}
     {view==='way'&&wayList&&<div className="space-y-6">
-      <h2 className="font-display text-xl">{wayList==='waiting'?(es?'Esperando a ser pedido':'Waiting to be ordered'):(es?'Pedido':'Ordered')}</h2>
       {!data.isLoading&&!data.rows.some(r=>wayList==='waiting'?r.status==='requested':r.status==='ordered'&&r.ordered_at)&&<p className="text-muted-foreground">{wayList==='waiting'?(es?'No hay nada esperando a ser pedido.':'Nothing is waiting to be ordered.'):(es?'Todavía no hay nada en camino.':'Nothing is on the way yet.')}</p>}
       {arrivalGroups(data.rows.filter(r=>wayList==='waiting'?r.status==='requested':r.status==='ordered'&&!!r.ordered_at)).map(({id,rows,sent})=>{
         const order=orders.data?.find(o=>o.id===id);const ordered=rows.find(r=>r.ordered_at)?.ordered_at;

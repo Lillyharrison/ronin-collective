@@ -7,7 +7,7 @@ import { normalizeTextSize } from "@/lib/textSize";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { useNavigation, useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
 import {
   UsersRound, Plus, Search, ChevronRight,
   X, Check, ChevronDown,
@@ -54,7 +54,8 @@ export function MeetTeamSection() {
     "meet-team:collapsed-groups",
     { master_admin: true, admin: true, principal: true, extended_family: true, manager: true, staff: true }
   );
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useScreenState("archivedTeam", false);
+  useScreenTitle(accessOpen ? undefined : showArchived ? (isEN ? "Archived" : "Archivados") : null);
   const [archived, setArchived] = useState<ArchivedMember[]>([]);
   const [archiveTarget, setArchiveTarget] = useState<TeamMember | null>(null);
   const canArchive = isMasterAdmin || isAdmin;
@@ -209,7 +210,7 @@ export function MeetTeamSection() {
         ))}
       </div>
 
-      {canArchive && (
+      {canArchive && !showArchived && (
         <div className="px-4 pb-3">
           <button
             type="button"
@@ -217,7 +218,7 @@ export function MeetTeamSection() {
             aria-pressed={showArchived}
             className={`text-[0.6875rem] font-semibold ${showArchived ? "text-gold" : "text-muted-foreground"}`}
           >
-            {showArchived ? (isEN ? "← Back to team" : "← Volver al equipo") : `${isEN ? "Archived" : "Archivados"} (${archived.length})`}
+            {`${isEN ? "Archived" : "Archivados"} (${archived.length})`}
           </button>
         </div>
       )}

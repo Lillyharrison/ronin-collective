@@ -102,10 +102,6 @@ export function ManualsSection() {
     <div className="animate-fade-in pb-4">
       {/* Header */}
       <div className="bg-charcoal px-5 pt-6 pb-4 border-b border-charcoal-light">
-        <h1 className="font-display text-3xl text-cream leading-tight">
-          {t("manualsTitle")} <span className="text-gold">&</span>{" "}
-          {t("guidesTitle")}
-        </h1>
         <p className="text-cream/40 text-xs mt-1 tracking-wide">
           {t("careGuidesAndRules")}
         </p>

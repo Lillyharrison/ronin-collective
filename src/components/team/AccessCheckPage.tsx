@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ShieldCheck, ChevronRight } from "lucide-react";
+import { ShieldCheck, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
 import { useAccessCheck } from "./useAccessCheck";
 import { TheirView } from "./TheirView";
 import { ACCESS_COPY, findingSentence } from "./accessCheckLogic";
@@ -11,17 +11,17 @@ import { ACCESS_COPY, findingSentence } from "./accessCheckLogic";
 export function AccessCheckPage({ onClose, suspended = false }: { onClose: () => void; suspended?: boolean }) {
   const { isMasterAdmin, userId } = usePermissions();
   const { language } = useLanguage();
-  const { registerBackHandler } = useNavigation();
   const en = language === "en", c = ACCESS_COPY[en ? "en" : "es"];
-  const [target, setTarget] = useState<string | null>(null);
+  const [target, setTarget] = useScreenState<string | null>("accessPerson", null);
   const { people, findings, dismiss } = useAccessCheck(userId, isMasterAdmin);
-  useEffect(() => { if (suspended) return; registerBackHandler(() => { if (target) setTarget(null); else onClose(); return true; }); return () => registerBackHandler(null); }, [target, onClose, suspended, registerBackHandler]);
-  if (!isMasterAdmin) return null;
+
   const failure = (retry: () => void) => <div role="alert" className="py-3 text-destructive"><p>{c.error}</p><Button variant="outline" onClick={retry}>{c.retry}</Button></div>;
   const open = findings.data ?? [];
   const row = people.data?.find(r => r.person.id === target);
+  useScreenTitle(suspended ? null : target ? row?.person.name ?? c.title : c.title);
+  if (!isMasterAdmin) return null;
   return <div className="min-w-0 space-y-6 px-4 py-4 pb-24 break-words">
-    <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="icon" aria-label={c.back} onClick={() => target ? setTarget(null) : onClose()}><ArrowLeft /></Button><ShieldCheck className="shrink-0 text-gold"/><h1 className="font-display text-2xl">{c.title}</h1></div>
+    <div className="flex flex-wrap items-center gap-2"><ShieldCheck className="shrink-0 text-gold"/></div>
     {!target ? <>
       {open.length > 0 && <section className="space-y-3"><h2 className="font-display text-xl">{c.attention}</h2>
         {open.map(f => <div key={f.id} className="border-b border-border py-3 space-y-2"><p>{findingSentence(f, en)}</p><Button variant="outline" disabled={dismiss.isPending} onClick={() => dismiss.mutate(f.id)}>{c.dismiss}</Button></div>)}
@@ -34,7 +34,6 @@ export function AccessCheckPage({ onClose, suspended = false }: { onClose: () =>
         </Button>)}
       </section>
     </> : <>
-      <h2 className="font-display text-2xl">{row?.person.name}</h2>
       <p className="text-sm text-muted-foreground">{c.note}</p>
       {row?.is_admin_level && <p className="text-muted-foreground">{c.design}</p>}
       <div className="flex flex-wrap gap-2">{row?.person.houses?.length ? row.person.houses.map(h => <span key={h} className="border border-border rounded px-2 py-1 text-sm">{h}</span>) : <span className="text-sm text-muted-foreground">{c.none}</span>}</div>

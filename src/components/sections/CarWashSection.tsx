@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { imageUrl } from "@/lib/imageUrl";
@@ -843,9 +844,7 @@ function ScheduleView({
     <div className="animate-fade-in">
       {/* Schedule header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-card sticky top-0 z-10">
-        <button onClick={onClose} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ChevronLeft size={16} /> Fleet
-        </button>
+        <div className="w-16" />
         <div className="flex items-center gap-2">
           <button onClick={() => setWeekStart(w => subWeeks(w, 1))}
             className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
@@ -993,7 +992,9 @@ export function CarWashSection() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useLocalStorage<"fleet" | "schedule">("carwash.view", "fleet");
+  const [view, setView] = useScreenState<"fleet" | "schedule">("carwash", "fleet");
+  const { language } = useLanguage();
+  useScreenTitle(view === "schedule" ? (language === "es" ? "Horario de lavado" : "Wash schedule") : null);
   const [bookingVehicle, setBookingVehicle] = useState<Vehicle | null>(null);
   const [editVehicle, setEditVehicle] = useState<Vehicle | null | undefined>(undefined); // undefined = closed, null = new
   const [bookAllOpen, setBookAllOpen] = useState(false);

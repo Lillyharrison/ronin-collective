@@ -1,3 +1,4 @@
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { type Vendor, type VendorContact, VENDOR_CATEGORIES } from "@/hooks/useVendors";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import {
   X, Phone, Mail, Globe, MapPin, Pencil, Trash2,
-  UserPlus, ChevronLeft, ExternalLink, Copy, Check,
+  UserPlus, ExternalLink, Copy, Check,
   Building2, Star
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ export function VendorDetailPanel({
   onUpdateContact,
   onDeleteContact,
 }: VendorDetailPanelProps) {
+  const { language } = useLanguage();
   const [showAddContact, setShowAddContact] = useState(false);
   const [editingContact, setEditingContact] = useState<VendorContact | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -58,8 +60,8 @@ export function VendorDetailPanel({
       <div className="desktop-entry-dialog relative z-10 w-full sm:max-w-lg bg-background rounded-t-2xl sm:rounded-2xl h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col shadow-xl">
         {/* Header */}
         <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-border flex-shrink-0">
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <ChevronLeft className="h-5 w-5" />
+          <button onClick={onClose} aria-label={language === "es" ? "Cerrar" : "Close"} className="w-11 h-11 flex items-center justify-center text-muted-foreground hover:text-foreground">
+            <X className="h-5 w-5" />
           </button>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold truncate">{vendor.name}</h2>

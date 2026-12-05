@@ -2,7 +2,7 @@ import { localDateKey } from "@/lib/calendarTime";
 import { useState, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { useNavigation, useScreenTitle } from "@/contexts/NavigationContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useChecklistItems, useChecklistSessions, useChecklistComments, ChecklistTemplate, ChecklistProduct, ChecklistItem } from "@/hooks/useChecklists";
 import { useEntryTranslation } from "@/hooks/useEntryTranslation";
@@ -24,7 +24,7 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import {
-  ArrowLeft, Printer, CheckCircle2, Plus, Send,
+  Printer, CheckCircle2, Plus, Send,
   MessageSquare, Settings, Calendar, User,
   RefreshCw, Bell, Trash2, Pencil, ExternalLink,
   Image as ImageIcon, Link, Package, X, Camera, Share2,
@@ -83,6 +83,7 @@ export function ChecklistDetailPage({ template: initialTemplate, propertyId, pro
   // ── Display translation (non-editing only) ──────────────────────
   const { translated: tTitle } = useEntryTranslation(language, [template.title]);
   const displayTitle = tTitle[0] || template.title;
+  useScreenTitle(displayTitle);
 
   const saveTitle = async () => {
     if (!titleDraft.trim() || titleDraft === template.title) { setEditingTitle(false); return; }
@@ -329,9 +330,6 @@ export function ChecklistDetailPage({ template: initialTemplate, propertyId, pro
       {/* ── Header ───────────────────────────────────────────── */}
       <div className="sticky top-14 z-20 bg-charcoal border-b border-charcoal-light">
         <div className="flex items-center gap-3 px-4 py-3">
-          <button onClick={closeChecklistDetail} className="w-9 h-9 flex items-center justify-center rounded-xl text-cream/60 hover:text-cream hover:bg-charcoal-light transition-colors flex-shrink-0">
-            <ArrowLeft size={20} />
-          </button>
 
           {/* Icon — clickable for master admin */}
           <div className="relative">
@@ -367,7 +365,6 @@ export function ChecklistDetailPage({ template: initialTemplate, propertyId, pro
               />
             ) : (
               <div className="flex items-center gap-1.5 group/title">
-                <h2 className="text-cream font-semibold text-sm leading-tight truncate">{displayTitle}</h2>
                 {isAdmin && (
                   <button
                     type="button"

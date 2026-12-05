@@ -1562,7 +1562,6 @@ export function CalendarSection() {
       {/* Header — single compact row */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold leading-tight">Calendar</h1>
           <p className="text-xs text-muted-foreground leading-tight">
             {mode === "family" ? "Family calendar · synced from iCal" : "Ronin calendar · smart & operational"}
           </p>

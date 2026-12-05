@@ -1,3 +1,4 @@
+import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -6,7 +7,7 @@ const mock = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), master: true, lang
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mock.rpc, from: mock.from } }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ userId: "lilly", isMasterAdmin: mock.master }) }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ language: mock.language }) }));
-vi.mock("@/contexts/NavigationContext", () => ({ useNavigation: () => ({ registerBackHandler: vi.fn() }) }));
+vi.mock("@/contexts/NavigationContext", () => ({ useScreenTitle: vi.fn(), useScreenState: (_key: string, initial: any) => React.useState(initial), useNavigation: () => ({ registerBackHandler: vi.fn() }) }));
 
 const person = { id: "julia", name: "Julia", level: "staff", role: "staff", houses: ["Rockingham"] };
 const row = { person, is_admin_level: false, issues: [{ rule: "other_house_data", count: 29 }], ok: false };
@@ -39,5 +40,6 @@ describe("Access check page", () => {
     open = []; mock.language = "es"; show(); expect(await screen.findByRole("button", { name: /Julia.*Personal/ })).toBeInTheDocument();
     expect(screen.queryByText(/Requiere atención|Needs attention/)).not.toBeInTheDocument();
   });
+  it("has no duplicate Back button",()=>{show();expect(screen.queryByRole("button",{name:/^(Back|Volver)$/})).toBeNull();});
   it("is master admin only", () => { mock.master = false; show(); expect(screen.queryByText("Access check")).not.toBeInTheDocument(); expect(mock.rpc).not.toHaveBeenCalled(); });
 });

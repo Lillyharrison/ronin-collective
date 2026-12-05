@@ -1,7 +1,7 @@
 import "./timesheets.css";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Settings, ArrowLeft, ChevronDown, Check, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings, ChevronDown, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
@@ -9,7 +9,7 @@ import { localDateKey } from "@/lib/calendarTime";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useNavigation } from "@/contexts/NavigationContext";
+import { useNavigation, useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
 import { db, result } from "./api";
 import { previousPeriod, monthShift, monthName, type Overview } from "./logic";
 import { TimesheetDetail } from "./TimesheetDetail";
@@ -27,8 +27,11 @@ export function TimesheetsTab() {
     registerBackHandler,
   } = useNavigation();
   const [period, setPeriod] = useState(previousPeriod);
-  const [staff, setStaff] = useState<string | null>(null);
-  const [settings, setSettings] = useState(false);
+  const [screen, setScreen] = useScreenState<{ staff: string | null; settings: boolean }>('timesheet', { staff: null, settings: false });
+  const staff = screen.staff, settings = screen.settings;
+  const setStaff = (id: string | null) => setScreen({ staff: id, settings: false });
+  const setSettings = (open: boolean) => setScreen({ staff: null, settings: open });
+  useScreenTitle(settings ? (es ? 'Configuración de horas' : 'Time settings') : (es ? 'Hojas de horas' : 'Timesheets'));
   const qc = useQueryClient();
   const [payRow, setPayRow] = useState<Overview | null>(null);
   const [paidDate, setPaidDate] = useState(() => localDateKey(new Date()));
@@ -73,7 +76,6 @@ export function TimesheetsTab() {
     if (pendingTimesheetStaffId && target.data) {
       setStaff(pendingTimesheetStaffId);
       setPeriod(target.data);
-      setSettings(false);
       setPendingTimesheetStaffId(null);
     }
   }, [pendingTimesheetStaffId, target.data, setPendingTimesheetStaffId]);
@@ -81,14 +83,6 @@ export function TimesheetsTab() {
     registerBackHandler(() => {
       if (payRow) {
         if (!payBusy) setPayRow(null);
-        return true;
-      }
-      if (staff) {
-        setStaff(null);
-        return true;
-      }
-      if (settings) {
-        setSettings(false);
         return true;
       }
       return false;
@@ -113,11 +107,7 @@ export function TimesheetsTab() {
   return (
     <div className="timesheets-surface space-y-5 min-w-0 mx-auto w-full max-w-2xl">
       <div className="flex items-center justify-between gap-2">
-        {(staff || settings) ? (
-          <Button variant="ghost" className="min-h-11 px-0 gap-1 font-medium" onClick={() => { setStaff(null); setSettings(false); }}>
-            <ArrowLeft size={16} />{t("Timesheets", "Hojas de horas")}
-          </Button>
-        ) : <h2 className="text-2xl font-medium">{t("Timesheets", "Hojas de horas")}</h2>}
+        <div className="flex-1 min-w-0" />
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" className="timesheet-month gap-2 font-medium">{monthName(period, es)}<ChevronDown size={16} /></Button>
@@ -168,7 +158,7 @@ export function TimesheetsTab() {
               </div>
             ))}
           </div>
-          <Button variant="ghost" className="min-h-11 text-muted-foreground gap-2" onClick={() => { setSettings(true); setStaff(null); }}><Settings size={18} />{t("Settings", "Ajustes")}</Button>
+          <Button variant="ghost" className="min-h-11 text-muted-foreground gap-2" onClick={() => setSettings(true)}><Settings size={18} />{t("Settings", "Ajustes")}</Button>
           {overview.data?.length === 0 && (
             <p>
               {t("No timesheets for this month", "Sin hojas de horas este mes")}

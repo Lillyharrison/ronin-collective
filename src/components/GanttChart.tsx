@@ -302,7 +302,7 @@ function PhaseRow({
   );
 }
 
-export default function GanttChart(_props?: { onBack?: () => void }) {
+export default function GanttChart() {
   const now = new Date();
   const CSY = now.getFullYear();
   const CSM = now.getMonth() + 1;

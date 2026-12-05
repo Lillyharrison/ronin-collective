@@ -500,9 +500,6 @@ export function RulesSection() {
               <Shield size={18} className="text-gold" />
             </div>
             <div>
-              <h2 className="font-display text-xl text-foreground">
-                {language === "es" ? "Reglas de la Propiedad" : "Property Rules"}
-              </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {rules.filter(r => r.status === "active" && r.is_active).length} active rule{rules.filter(r => r.status === "active" && r.is_active).length !== 1 ? "s" : ""}
               </p>
