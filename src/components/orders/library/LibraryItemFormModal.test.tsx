@@ -4,7 +4,7 @@ import type { OrderLibraryItem } from "@/hooks/useOrderLibrary";
 const { createItem, updateItem, propertiesRef } = vi.hoisted(() => ({
   createItem: vi.fn(),
   updateItem: vi.fn(),
-  propertiesRef: { current: [] as { id: string; name: string; country: string | null }[] },
+  propertiesRef: { current: [] as { id: string; name: string; country: string | null; status?: string | null }[] },
 }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ language: "en" }) }));
@@ -84,6 +84,50 @@ describe("library cascading country questions", () => {
   const availability = () => screen.getByRole("switch", { name: "Not available in UK" });
   const plane = () => screen.getByRole("switch", { name: "Send on family plane" });
   const save = async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); await waitFor(() => expect(updateItem).toHaveBeenCalled()); return updateItem.mock.calls[0][1]; };
+
+  it("hides under-construction houses by status without changing All properties", async () => {
+    propertiesRef.current[1].status = "under_construction";
+    render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Grosvenor" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Montana" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show houses under construction (1)" })).toBeTruthy();
+    expect(await save()).toMatchObject({ property_ids: [] });
+  });
+  it("reveals and collapses construction chips without dropping newly selected houses", async () => {
+    propertiesRef.current[1].status = "under_construction";
+    render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show houses under construction (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Grosvenor" }));
+    expect(screen.getByRole("button", { name: "Grosvenor" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Hide houses under construction" }));
+    expect(screen.queryByRole("button", { name: "Grosvenor" })).toBeNull();
+    expect(await save()).toMatchObject({ property_ids: ["us-2"] });
+  });
+  it("keeps an already-ticked construction house visible and selected on edit", async () => {
+    propertiesRef.current[1].status = "under_construction";
+    render(<LibraryItemFormModal open item={savedItem(["us-2"])} onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: "Grosvenor" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: /Show houses under construction/ })).toBeNull();
+    expect(await save()).toMatchObject({ property_ids: ["us-2"] });
+  });
+  it("includes hidden USA houses in Not available in UK auto-selection", async () => {
+    propertiesRef.current[1].status = "under_construction";
+    render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);
+    fireEvent.click(availability());
+    expect(screen.queryByRole("button", { name: "Grosvenor" })).toBeNull();
+    expect(await save()).toMatchObject({ property_ids: ["us-1", "us-2"], not_available_in_uk: true });
+  });
+  it("counts hidden houses for country scope and shows a house after its status changes", async () => {
+    propertiesRef.current[2].status = "under_construction";
+    const edited = savedItem([]);
+    const { rerender } = render(<LibraryItemFormModal open item={edited} onClose={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Aman" })).toBeNull();
+    expect(screen.getByLabelText("UK link")).toBeTruthy();
+    propertiesRef.current[2].status = "active";
+    rerender(<LibraryItemFormModal open item={edited} onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: "Aman" })).toBeTruthy();
+    expect(await save()).toMatchObject({ property_ids: [], uk_website_url: "https://uk.test/soap" });
+  });
 
   it("shows both countries for All properties", () => {
     render(<LibraryItemFormModal open item={savedItem([])} onClose={() => {}} />);

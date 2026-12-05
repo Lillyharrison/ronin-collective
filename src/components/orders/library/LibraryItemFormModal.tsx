@@ -93,6 +93,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   const [subAllowed, setSubAllowed] = useState(false);
   const [aliases, setAliases] = useState("");
   const [propertyIds, setPropertyIds] = useState<string[]>([]);
+  const [showConstructionHouses, setShowConstructionHouses] = useState(false);
   const [notAvailableInUk, setNotAvailableInUk] = useState(false);
   const [sendOnPlane, setSendOnPlane] = useState(false);
   const previousHouses = useRef<string[] | null>(null);
@@ -104,6 +105,7 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   // Hydrate when item changes
   useEffect(() => {
     setDuplicating(false);
+    setShowConstructionHouses(false);
     previousHouses.current = null;
     setNotAvailableInUk(item?.not_available_in_uk ?? false);
     setSendOnPlane(item?.not_available_in_uk ? item.send_on_plane ?? false : false);
@@ -181,6 +183,12 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
   };
 
   const usHouseIds = properties.filter(p => p.country === "USA").map(p => p.id);
+  // Display only: retain the full properties feed for country scope and saves.
+  // Saved selections stay visible; automatic USA selections do not reveal chips.
+  const hiddenConstructionHouses = properties.filter(p => p.status === "under_construction" && !item?.property_ids?.includes(p.id));
+  const chipProperties = showConstructionHouses
+    ? properties
+    : properties.filter(p => !hiddenConstructionHouses.some(hidden => hidden.id === p.id));
   const usInScope = propertyIds.length === 0 || properties.some(p => p.country === "USA" && propertyIds.includes(p.id));
   const ukInScope = propertyIds.length === 0 || properties.some(p => p.country === "United Kingdom" && propertyIds.includes(p.id));
   // Keep the active UK question visible after its own restriction removes London.
@@ -418,12 +426,13 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
                   {propertyIds.length === 0 && <Check className="h-3 w-3" />}
                   {isL ? "Todas las propiedades" : "All properties"}
                 </Button>
-                {properties.map((p) => {
+                {chipProperties.map((p) => {
                   const selected = propertyIds.includes(p.id);
                   return (
                     <Button
                       key={p.id}
                       type="button"
+                      aria-pressed={selected}
                       disabled={restricted && p.country === "United Kingdom"}
                       onClick={() =>
                         setPropertyIds((prev) =>
@@ -443,6 +452,19 @@ export function LibraryItemFormModal({ open, item, onClose, request, onDone }: P
                   );
                 })}
               </div>
+              {hiddenConstructionHouses.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-expanded={showConstructionHouses}
+                  onClick={() => setShowConstructionHouses(value => !value)}
+                  className="h-auto min-h-11 max-w-full whitespace-normal px-0 text-left text-xs text-muted-foreground"
+                >
+                  {showConstructionHouses
+                    ? isL ? "Ocultar casas en construcción" : "Hide houses under construction"
+                    : `${isL ? "Mostrar casas en construcción" : "Show houses under construction"} (${hiddenConstructionHouses.length})`}
+                </Button>
+              )}
             </div>
 
             {usInScope && <>
