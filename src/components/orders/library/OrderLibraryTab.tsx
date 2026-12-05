@@ -148,7 +148,7 @@ export function OrderLibraryTab() {
   };
 
   return (
-    <ContentTranslationScope texts={filtered.flatMap(i=>[i.name,i.notes??"",i.size??""])}><div className="px-3 sm:px-4 py-3">
+    <ContentTranslationScope texts={filtered.flatMap(i=>[i.name,i.notes??"",i.size??""])}><div className="px-3 sm:px-4 py-3 lg:max-w-[1400px] lg:px-6 lg:mx-auto">
       <TranslationNotice/>
       {/* Search + add */}
       <div className="flex items-center gap-2 mb-3">
@@ -311,7 +311,7 @@ export function OrderLibraryTab() {
       {loading ? (
         <div className={cn(
           viewMode === "grid"
-            ? "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-2"
+            ? "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-2"
             : "flex flex-col gap-2",
         )}>
           {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -330,7 +330,7 @@ export function OrderLibraryTab() {
           isL={isL}
         />
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-2 pb-24">
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-2 pb-24">
           {filtered.map((item) => (
             <SelectableWrapper
               key={item.id}

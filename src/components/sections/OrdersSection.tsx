@@ -70,20 +70,20 @@ function ManagementOrders({ onBack }: { onBack: () => void }) {
   ];
   return (
     <div className="animate-fade-in pb-6 min-w-0">
-      <div className="px-4 pt-5 pb-3 max-w-3xl mx-auto flex flex-wrap items-center gap-2">
+      <div className="px-4 pt-5 pb-3 max-w-3xl lg:max-w-[1400px] lg:px-6 mx-auto flex flex-wrap items-center gap-2">
         <Button variant="ghost" className="min-h-11" onClick={library ? () => setLibrary(false) : onBack}>{isL ? '‹ Volver' : '‹ Back'}</Button>
         <h1 className="font-display text-2xl flex-1 min-w-0 break-words">{library ? (isL ? 'Biblioteca' : 'Library') : (isL ? 'Pedidos' : 'Orders')}</h1>
         {!library && <Button variant="outline" className="min-h-11 h-auto whitespace-normal gap-2" onClick={() => setLibrary(true)}><BookOpen size={18} />{isL ? 'Biblioteca' : 'Library'}</Button>}
         {!library && canAdd('orders') && <Button variant="outline" className="min-h-11 h-auto whitespace-normal" onClick={() => setRequesting(true)}>{isL ? 'Pedir algo' : 'Request something'}</Button>}
       </div>
       {library ? <OrderLibraryTab /> : <>
-        <div role="tablist" className="px-4 max-w-3xl mx-auto grid grid-cols-3 gap-1">
+        <div role="tablist" className="px-4 max-w-3xl lg:max-w-[1400px] lg:px-6 mx-auto grid grid-cols-3 gap-1">
           {tabs.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
             className={cn("min-h-12 px-2 rounded-lg text-base font-medium break-words", tab === t.id ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>{t.label}</button>)}
         </div>
         {tab === 'order' && <RequestsQueue />}
-        {tab === 'ordered' && <div className="px-4 py-4 max-w-3xl mx-auto"><OrderedTab es={isL} /></div>}
-        {tab === 'arrived' && <div className="px-4 py-4 max-w-3xl mx-auto"><ArrivedTab es={isL} /></div>}
+        {tab === 'ordered' && <div className="px-4 py-4 max-w-3xl lg:max-w-[1400px] lg:px-6 mx-auto"><OrderedTab es={isL} /></div>}
+        {tab === 'arrived' && <div className="px-4 py-4 max-w-3xl lg:max-w-[1400px] lg:px-6 mx-auto"><ArrivedTab es={isL} /></div>}
       </>}
       {modalOrder && <OrderDetailModal order={modalOrder} onClose={closeOrder} onSaved={() => {}} />}
     </div>
