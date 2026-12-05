@@ -16,7 +16,7 @@ import { byBatch, createOrderArgs, toggleQueueSelection, urgentFirst, type House
 import { RequestThumbnail } from './RequesterOrders';
 import { useHouseRequests } from './useHouseRequests';
 import { useQuery } from '@tanstack/react-query';
-import { AddToLibrarySheet } from './AddToLibrarySheet';
+import { LibraryItemFormModal } from '../library/LibraryItemFormModal';
 import { nameKey } from './addToLibrary';
 import { RetailerLinksView } from '@/components/orders/AmazonCartButton';
 import { LibraryItemDetailModal } from '@/components/orders/library/LibraryItemDetailModal';
@@ -93,7 +93,7 @@ export function RequestsQueue({ onCreated }: {onCreated?:()=>void}) {
     </DialogContent></Dialog>
     <Dialog open={!!photo} onOpenChange={o=>{if(!o)setPhoto(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'Foto':'Photo'}</DialogTitle></DialogHeader>{photo&&<img src={photo} alt={es?'Foto de la solicitud':'Request photo'} className="object-contain min-h-0 max-h-[70dvh]"/>}</DialogContent></Dialog>
     <Dialog open={!!cancel} onOpenChange={o=>{if(!o&&!busy)setCancel(null);}}><DialogContent className="request-sheet h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col"><DialogHeader><DialogTitle>{es?'¿Quitar la solicitud?':'Remove request?'}</DialogTitle></DialogHeader><p>{text(cancel?.name)}</p><Button variant="destructive" className="mt-auto min-h-14" disabled={busy} onClick={remove}>{es?'Quitar':'Remove'}</Button></DialogContent></Dialog>
-    {addLib&&<AddToLibrarySheet row={addLib} es={es} houseName={properties.find(p=>p.id===addLib.property_id)?.name ?? (es?'Casa':'House')} onClose={()=>setAddLib(null)} onDone={()=>data.refresh()}/>}
+    {addLib&&<LibraryItemFormModal open item={null} request={addLib} onClose={()=>setAddLib(null)} onDone={()=>data.refresh()}/>}
     <LibraryItemDetailModal item={library.data?.get(detailId??'')??null} onClose={()=>setDetailId(null)} canEdit={false}/>
   </div>;
 }

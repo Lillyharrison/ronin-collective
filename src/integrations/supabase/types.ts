@@ -3226,23 +3226,42 @@ export type Database = {
         }
         Returns: string
       }
-      add_request_to_library: {
-        Args: {
-          _aliases?: string[]
-          _all_houses?: boolean
-          _asin?: string
-          _category?: string
-          _default_quantity?: string
-          _name: string
-          _notes?: string
-          _request_id: string
-          _size?: string
-          _substitutions_allowed?: boolean
-          _use_existing_item?: string
-          _website_url?: string
-        }
-        Returns: Json
-      }
+      add_request_to_library:
+        | {
+            Args: {
+              _aliases?: string[]
+              _all_houses?: boolean
+              _asin?: string
+              _category?: string
+              _default_quantity?: string
+              _name: string
+              _notes?: string
+              _request_id: string
+              _size?: string
+              _substitutions_allowed?: boolean
+              _use_existing_item?: string
+              _website_url?: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _aliases: string[]
+              _all_houses: boolean
+              _asin: string
+              _category: string
+              _default_quantity: string
+              _fields: Json
+              _name: string
+              _notes: string
+              _request_id: string
+              _size: string
+              _substitutions_allowed: boolean
+              _use_existing_item: string
+              _website_url: string
+            }
+            Returns: Json
+          }
       admin_access_check_person: { Args: { _target: string }; Returns: Json }
       admin_access_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_clear_duplicate_notifications: {

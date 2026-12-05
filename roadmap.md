@@ -204,3 +204,9 @@
 ## Library item pop-up: "Not available in UK" toggle
 - [x] One chip next to "All properties" ticks every USA house and unticks the rest; tapping again clears back to All properties.
 - [x] Selected only while the ticked houses are exactly all the USA houses; helper note, property_ids saving and visibility rule unchanged.
+
+# Full library form from PA requests
+- [x] Reuse LibraryItemFormModal with request prefills and duplicate matching; remove the small sheet. Empty property selection remains global.
+- [x] Add a non-defaulted full-fields add_request_to_library overload so save and request linking are atomic; original signature unchanged. No tables, policies or triggers changed.
+- [x] Rollback tests cover all fields, original-name aliases, house-scoped/global linking and existing-item reuse; zero test requests/items remain. Controlled English/Spanish form save and 360/390/768/1280px checks pass with visible Save and no horizontal overflow.
+- [ ] Signed-in UI save/reload unavailable: temporary test-user creation is refused by the app's existing auth trigger; no real requests modified.

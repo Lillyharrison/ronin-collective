@@ -6,6 +6,7 @@ const { createItem, updateItem, propertiesRef } = vi.hoisted(() => ({
   updateItem: vi.fn(),
   propertiesRef: { current: [] as { id: string; name: string; country: string | null }[] },
 }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ language: "en" }) }));
 vi.mock("@/hooks/useScopedProperties", () => ({ useScopedProperties: () => ({ properties: propertiesRef.current }) }));
 vi.mock("@/hooks/useOrderLibrary", () => ({ useOrderLibrary: () => ({ createItem, updateItem, deleteItem: vi.fn(), uploadImage: vi.fn() }) }));

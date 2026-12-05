@@ -5,6 +5,11 @@
  * a destructive Delete action when editing an existing item.
  */
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { addToLibraryArgs, fullLibraryArgs, addedMessage } from "@/components/orders/requests/addToLibrary";
+import type { HouseRequest } from "@/components/orders/requests/logic";
 import { isValidAsin, parseAmazonUrl, amazonDpUrl, type AmazonChoice } from "@/lib/amazonCart";
 import {
   Dialog,
@@ -50,6 +55,8 @@ interface Props {
   open: boolean;
   item: OrderLibraryItem | null; // null = create mode
   onClose: () => void;
+  request?: HouseRequest;
+  onDone?: () => void | Promise<void>;
 }
 
 const CATEGORY_OPTIONS = [
@@ -62,11 +69,14 @@ const CATEGORY_OPTIONS = [
   { key: "other",    label: "Other",              labelEs: "Otro" },
 ];
 
-export function LibraryItemFormModal({ open, item, onClose }: Props) {
+export function LibraryItemFormModal({ open, item, onClose, request, onDone }: Props) {
   const { language } = useLanguage();
   const isL = language === "es";
   const { createItem, updateItem, deleteItem, uploadImage } = useOrderLibrary();
   const { properties } = useScopedProperties();
+  const qc = useQueryClient();
+  const [similar, setSimilar] = useState<{ id: string; name: string; image_url: string | null; size: string | null }[]>([]);
+  const original = request?.name === "Photo request" ? "" : request?.name ?? "";
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState("supplies");
@@ -109,23 +119,61 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       setAliases((item.search_aliases ?? []).join(", "));
       setPropertyIds(item.property_ids ?? []);
     } else {
-      setName("");
-      setCategory("supplies");
-      setImageUrl(null);
+      setName(original);
+      setCategory(request ? "other" : "supplies");
+      setImageUrl(request?.photo_url ?? null);
       setWebsiteUrl("");
       setAsin("");
       setUkWebsiteUrl("");
       setUkAsin("");
       setNotes("");
-      setDefaultQty("");
+      setDefaultQty(request?.quantity ?? "");
       setSize("");
       setPurchase("");
       setStatus("preferred");
       setSubAllowed(false);
-      setAliases("");
+      setAliases(original);
       setPropertyIds([]);
     }
-  }, [item, open]);
+    setSite(null);
+  }, [item, open, request]);
+
+  useEffect(() => {
+    setSimilar([]);
+    if (!open || !request || name.trim().length < 3) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase.rpc('library_similar_items', { _name: name.trim(), _property_id: request.property_id });
+      if (live) setSimilar(error ? [] : data ?? []);
+    }, 400);
+    return () => { live = false; clearTimeout(timer); };
+  }, [open, request?.property_id, name]);
+
+  const saveRequest = async (payload: Parameters<typeof fullLibraryArgs>[1] | null, existing: string | null = null) => {
+    if (!request) return false;
+    try {
+      const args = payload ? fullLibraryArgs(request.id, payload) : addToLibraryArgs(request.id, { name: name || original || 'Item', category, size, defaultQuantity: defaultQty, asin: null, allHouses: true, substitutions: subAllowed, aliases: aliases.split(',') }, existing);
+      const { data, error } = await supabase.rpc('add_request_to_library' as never, args as never);
+      if (error) throw error;
+      const result = data as { item_id?: string; linked_requests?: number } | null;
+      if (!result?.item_id) throw new Error(isL ? 'No se pudo añadir a la biblioteca.' : 'Could not add to the library.');
+      toast.success(addedMessage(Number(result.linked_requests ?? 1), isL));
+      await qc.invalidateQueries({ predicate: q => q.queryKey.some(k => typeof k === 'string' && /library|repeat/.test(k)) });
+      await onDone?.();
+      return true;
+    } catch (error) {
+      toast.error((error as { message?: string })?.message || (isL ? 'No se pudo añadir a la biblioteca.' : 'Could not add to the library.'));
+      return false;
+    }
+  };
+
+  const useExisting = async (id: string) => {
+    if (saving) return;
+    setSaving(true);
+    const ok = await saveRequest(null, id);
+    setSaving(false);
+    if (ok) onClose();
+  };
 
   // Houses the item can be flagged "not available in UK" for: every USA house the viewer can see.
   const usHouseIds = properties.filter((p) => stockCountry(p.country) === "us").map((p) => p.id);
@@ -170,7 +218,9 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
       search_aliases: aliasArr,
       property_ids: propertyIds,
     };
-    const result = item && !duplicating
+    const result = request
+      ? await saveRequest(payload)
+      : item && !duplicating
       ? await updateItem(item.id, payload)
       : await createItem(payload);
     setSaving(false);
@@ -190,7 +240,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
         <DialogContent className="desktop-entry-dialog h-[90dvh] sm:h-auto sm:max-h-[90dvh] overflow-hidden flex flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
@@ -200,7 +250,15 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto space-y-3 pt-1 pr-1">
+          <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden space-y-3 pt-1 pr-1">
+            {request && similar.length > 0 && <div className="space-y-2">
+              <p className="font-medium">{isL ? 'Ya está en la biblioteca:' : 'Already in the library:'}</p>
+              {similar.map(s => <div key={s.id} className="flex items-center gap-3 border border-border rounded-lg p-2 min-w-0">
+                {s.image_url ? <img src={s.image_url} alt="" className="h-12 w-12 rounded object-cover shrink-0" /> : <div className="h-12 w-12 rounded bg-muted shrink-0" />}
+                <div className="min-w-0 flex-1"><p className="break-words">{s.name}</p>{s.size && <p className="text-sm text-muted-foreground break-words">{s.size}</p>}</div>
+                <Button variant="outline" className="min-h-11 h-auto whitespace-normal shrink-0" disabled={saving} onClick={() => useExisting(s.id)}>{isL ? 'Usar este' : 'Use this one'}</Button>
+              </div>)}
+            </div>}
             {/* Image */}
             <div className="flex items-center gap-3">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/30 p-1">
@@ -480,7 +538,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
             </div>
           </div>
 
-          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between sm:gap-2 pt-3 border-t">
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between sm:gap-2 pt-3 border-t shrink-0">
             {item && !duplicating ? (
               <div className="flex flex-wrap gap-2">
               <Button
@@ -512,7 +570,7 @@ export function LibraryItemFormModal({ open, item, onClose }: Props) {
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
                 {isL ? "Cancelar" : "Cancel"}
               </Button>
-              <Button onClick={handleSave} disabled={saving || !name.trim() || (!!asin.trim() && !isValidAsin(asin.trim())) || (!!ukAsin.trim() && !isValidAsin(ukAsin.trim())) || needSite}>
+              <Button onClick={handleSave} disabled={saving || uploading || !name.trim() || (!!asin.trim() && !isValidAsin(asin.trim())) || (!!ukAsin.trim() && !isValidAsin(ukAsin.trim())) || needSite}>
                 {saving && <Loader2 size={14} className="mr-1.5 animate-spin" />}
                 {isL ? "Guardar" : "Save"}
               </Button>
