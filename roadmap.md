@@ -1,4 +1,5 @@
 # Orders receipt safety
+- [x] Job B: PA UK-house plane badges, plane-only US stock grouping and bilingual library detail wording; 144 Orders tests and controlled EN/ES 360/390/768/1280/1440px checks passed with no overflow. Form/database unchanged. Real signed-in PA/Library verification blocked by account absence and test-user creation refusal.
 - [x] Separate waiting/ordered screens, confirmation and undo; 131 Orders tests and EN/ES controlled 360/390/1046px flows passed. Receipt/undo rollback checks passed, zero fixtures remain. Real signed-in verification blocked by test-user creation refusal.
 
 # Their view

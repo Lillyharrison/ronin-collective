@@ -39,12 +39,20 @@ describe('house requests',()=>{
 import { librarySections } from './logic';
 describe('library stock sections', () => {
   const c: Record<string, string> = { uk1: 'United Kingdom', uk2: 'United Kingdom', us1: 'USA' };
-  const items = [{ id: 'u', property_ids: ['uk1'] }, { id: 's', property_ids: ['us1'] }, { id: 'a', property_ids: [] }, { id: 'b', property_ids: ['uk2', 'us1'] }];
+  const items = [{ id: 'u', property_ids: ['uk1'], send_on_plane: false }, { id: 's', property_ids: [], send_on_plane: true }, { id: 'a', property_ids: [], send_on_plane: false }, { id: 'b', property_ids: ['uk2', 'us1'], send_on_plane: false }, { id: 'usOnly', property_ids: ['us1'], send_on_plane: false }, { id: 'planeUK', property_ids: ['uk1'], send_on_plane: true }];
   const run = (sel: string, mine = ['uk1', 'us1']) => librarySections(items, id => c[id], mine, sel, false);
-  it('UK house: UK, All, US with plane note; mixed items once in All', () => {
-    expect(run('uk1')!.map(s => [s.title, s.items.map(i => i.id)])).toEqual([['UK stock', ['u']], ['All houses', ['a', 'b']], ['US stock (Must be sent on family plane)', ['s']]]);
+  it('US stock contains exactly the plane items regardless of ticked houses', () => {
+    expect(run('uk1')?.map(s => [s.title, s.items.map(i => i.id)])).toEqual([['UK stock', ['u']], ['All houses', ['a', 'b', 'usOnly']], ['US stock (Must be sent on family plane)', ['s', 'planeUK']]]);
   });
-  it('US house: US first without the note', () => expect(run('us1')!.map(s => s.title)).toEqual(['US stock', 'All houses', 'UK stock']));
+  it('US house retains US first without the note', () => expect(run('us1')?.map(s => s.title)).toEqual(['US stock', 'All houses', 'UK stock']));
   it('one country only: flat list', () => expect(run('uk1', ['uk1', 'uk2'])).toBeNull());
-  it('empty sections hidden', () => expect(librarySections([items[0]], id => c[id], ['uk1', 'us1'], 'uk1', false)!.map(s => s.key)).toEqual(['uk']));
+  it('empty sections hidden', () => expect(librarySections([items[0]], id => c[id], ['uk1', 'us1'], 'uk1', false)?.map(s => s.key)).toEqual(['uk']));
+  it('Spanish keeps the same plane membership and country ordering', () => expect(librarySections(items, id => c[id], ['uk1', 'us1'], 'uk1', true)?.map(s => [s.key, s.items.map(i => i.id)])).toEqual([['uk',['u']],['all',['a','b','usOnly']],['us',['s','planeUK']]]));
+});
+
+import { needsFamilyPlane } from './logic';
+describe('family plane eligibility', () => {
+  it('UK-house plane item is flagged', () => expect(needsFamilyPlane({send_on_plane:true}, 'United Kingdom')).toBe(true));
+  it('US-house plane item is not flagged', () => expect(needsFamilyPlane({send_on_plane:true}, 'USA')).toBe(false));
+  it('UK non-plane and unlinked items are not flagged', () => {expect(needsFamilyPlane({send_on_plane:false}, 'United Kingdom')).toBe(false);expect(needsFamilyPlane(null, 'United Kingdom')).toBe(false);});
 });

@@ -86,7 +86,7 @@ describe("LibraryItemDetailModal", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("describes all houses and the exact USA-only house set", () => {
+  it("describes all houses and named houses when neither flag is set", () => {
     const { rerender } = render(
       <LibraryItemDetailModal item={{ ...baseItem, property_ids: [] }} onClose={() => {}} canEdit={false} />,
     );
@@ -95,7 +95,17 @@ describe("LibraryItemDetailModal", () => {
     rerender(
       <LibraryItemDetailModal item={{ ...baseItem, property_ids: ["us-2", "us-1"] }} onClose={() => {}} canEdit={false} />,
     );
-    expect(screen.getByText("Not available in UK")).toBeInTheDocument();
+    expect(screen.getByText("Montana, Moreno")).toBeInTheDocument();
+  });
+
+  it.each(['en', 'es'])('uses explicit plane and UK-unavailability flags in %s', language => {
+    mocks.language = language;
+    const { rerender } = render(<LibraryItemDetailModal item={{...baseItem, send_on_plane:true, not_available_in_uk:true}} onClose={() => {}} canEdit={false}/>);
+    expect(screen.getByText(language === 'es' ? 'Enviar en el avión de la familia' : 'Send on family plane')).toBeInTheDocument();
+    rerender(<LibraryItemDetailModal item={{...baseItem, send_on_plane:false, not_available_in_uk:true, property_ids:['us-1']}} onClose={() => {}} canEdit={false}/>);
+    expect(screen.getByText(language === 'es' ? 'No disponible en Reino Unido, solo casas de EE. UU.' : 'Not available in UK, US houses only')).toBeInTheDocument();
+    rerender(<LibraryItemDetailModal item={{...baseItem, send_on_plane:false, not_available_in_uk:false}} onClose={() => {}} canEdit={false}/>);
+    expect(screen.getByText(language === 'es' ? 'Todas las casas' : 'All houses')).toBeInTheDocument();
   });
 
   it("lists visible house names and hides names the viewer cannot see", () => {

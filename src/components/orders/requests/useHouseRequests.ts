@@ -49,8 +49,29 @@ export function useRequestLibrary(userId: string | null) {
   return useQuery({ queryKey: ['request-library', userId], enabled: !!userId, queryFn: async () => {
     const rows: RequestLibraryItem[] = [];
     for (let from = 0; ; from += 100) {
-      const { data, error } = await supabase.from('order_library_items').select('id,name,category,image_url,size,default_quantity,notes,property_ids').neq('status', 'no_longer_preferred').order('name').order('id').range(from, from + 99);
+      const { data, error } = await supabase.from('order_library_items').select('id,name,category,image_url,size,default_quantity,notes,property_ids,not_available_in_uk,send_on_plane').neq('status', 'no_longer_preferred').order('name').order('id').range(from, from + 99);
       if (error) throw error; rows.push(...(data ?? [])); if ((data?.length ?? 0) < 100) break;
     } return rows;
   }});
+}
+
+/** Minimal, caller-scoped lookups for the PA ordered badges. */
+export function useRequestPlaneFlags(rows: HouseRequest[]) {
+  const { userId } = usePermissions();
+  const itemIds = [...new Set(rows.flatMap(r => r.library_item_id ? [r.library_item_id] : []))].sort();
+  const houseIds = [...new Set(rows.map(r => r.property_id))].sort();
+  const library = useQuery({ queryKey: ['request-plane-library', userId, itemIds], enabled: !!userId && itemIds.length > 0, queryFn: async () => {
+    const items: { id: string; send_on_plane: boolean }[] = [];
+    for (let from = 0; from < itemIds.length; from += 100) {
+      const ids = itemIds.slice(from, from + 100);
+      const { data, error } = await supabase.from('order_library_items').select('id,send_on_plane').in('id', ids).limit(ids.length);
+      if (error) throw error; items.push(...(data ?? []));
+    }
+    return new Map(items.map(i => [i.id, i]));
+  } });
+  const countries = useQuery({ queryKey: ['request-property-countries', userId, houseIds], enabled: !!userId && houseIds.length > 0, staleTime: 300_000, queryFn: async () => {
+    const { data, error } = await supabase.from('properties').select('id,country').in('id', houseIds).limit(houseIds.length);
+    if (error) throw error; return new Map((data ?? []).map(p => [p.id, p.country]));
+  } });
+  return { library: library.data, countries: countries.data };
 }

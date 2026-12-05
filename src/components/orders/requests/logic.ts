@@ -11,7 +11,9 @@ export interface HouseRequest {
 export interface RequestLibraryItem {
   id: string; name: string; category: string; image_url: string | null; size: string | null;
   default_quantity: string | null; notes?: string | null; property_ids?: string[] | null;
+  not_available_in_uk?: boolean; send_on_plane?: boolean;
 }
+export const needsFamilyPlane = (item: { send_on_plane?: boolean } | null | undefined, country: string | null | undefined) => item?.send_on_plane === true && country === 'United Kingdom';
 export const managementView = (role: string | null) => ['admin', 'master_admin', 'manager'].includes(role ?? '');
 export const validRequest = (name: string, photo: unknown) => !!name.trim() || !!photo;
 export const requestPhotoPath = () => `order-requests/${crypto.randomUUID()}.jpg`;
@@ -96,14 +98,14 @@ export const stockCountry = (country: string | null | undefined): StockCountry |
   return c === 'United Kingdom' ? 'uk' : c === 'USA' ? 'us' : null;
 };
 export interface LibrarySection<T> { key: 'uk' | 'us' | 'all'; title: string; items: T[] }
-/** Groups already-visible library items by the countries of their ticked houses. Null when the viewer's houses are all in one country (flat list). */
-export function librarySections<T extends { property_ids?: string[] | null }>(items: T[], countryOf: (houseId: string) => string | null | undefined, myHouseIds: string[], selectedHouseId: string | null | undefined, es: boolean): LibrarySection<T>[] | null {
+/** Groups already-visible items; only plane-flagged items enter US stock. Single-country viewers keep a flat list. */
+export function librarySections<T extends { property_ids?: string[] | null; send_on_plane?: boolean }>(items: T[], countryOf: (houseId: string) => string | null | undefined, myHouseIds: string[], selectedHouseId: string | null | undefined, es: boolean): LibrarySection<T>[] | null {
   const mine = new Set(myHouseIds.map(countryOf).map(stockCountry).filter(Boolean));
   if (mine.size < 2) return null;
   const groups: Record<'uk' | 'us' | 'all', T[]> = { uk: [], us: [], all: [] };
   for (const i of items) {
     const set = new Set((i.property_ids ?? []).map(countryOf).map(stockCountry).filter(Boolean));
-    groups[set.size === 1 ? [...set][0] as StockCountry : 'all'].push(i);
+    groups[i.send_on_plane === true ? 'us' : set.size === 1 && set.has('uk') ? 'uk' : 'all'].push(i);
   }
   const selected = stockCountry(selectedHouseId ? countryOf(selectedHouseId) : null);
   const order: Array<'uk' | 'us' | 'all'> = selected === 'us' ? ['us', 'all', 'uk'] : ['uk', 'all', 'us'];

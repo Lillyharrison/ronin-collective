@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink, Lock, RefreshCw, Package, ShoppingBag, ZoomIn } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useScopedProperties } from "@/hooks/useScopedProperties";
-import { stockCountry } from "@/components/orders/requests/logic";
 import { cn } from "@/lib/utils";
 import { AddToShoppingListSheet } from "./AddToShoppingListSheet";
 import type { OrderLibraryItem } from "@/hooks/useOrderLibrary";
@@ -44,17 +43,14 @@ export function LibraryItemDetailModal({ item, onClose, onEdit, canEdit }: Props
   if (!item) return null;
   const isDeprecated = item.status === "no_longer_preferred";
   const selectedHouseIds = item.property_ids ?? [];
-  const usHouseIds = properties.filter((property) => stockCountry(property.country) === "us").map((property) => property.id);
-  const isUsOnly =
-    usHouseIds.length > 0 &&
-    selectedHouseIds.length === usHouseIds.length &&
-    usHouseIds.every((id) => selectedHouseIds.includes(id));
   const selectedHouseNames = selectedHouseIds.map((id) => properties.find((property) => property.id === id)?.name);
-  const housesLabel = selectedHouseIds.length === 0
+  const housesLabel = item.send_on_plane
+    ? isL ? "Enviar en el avión de la familia" : "Send on family plane"
+    : item.not_available_in_uk
+      ? isL ? "No disponible en Reino Unido, solo casas de EE. UU." : "Not available in UK, US houses only"
+      : selectedHouseIds.length === 0
     ? isL ? "Todas las casas" : "All houses"
-    : isUsOnly
-      ? isL ? "No disponible en Reino Unido" : "Not available in UK"
-      : selectedHouseNames.every(Boolean)
+    : selectedHouseNames.every(Boolean)
         ? selectedHouseNames.join(", ")
         : isL ? "Casas específicas" : "Specific houses";
   const categoryLabel = CATEGORY_LABELS[item.category]?.[isL ? 1 : 0] ?? item.category;
