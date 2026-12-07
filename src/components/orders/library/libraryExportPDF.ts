@@ -138,7 +138,7 @@ const CARD_H = IMG_BOX + TEXT_BOX; // 118
 const ROWS = Math.floor((PAGE_H - MARGIN_TOP - MARGIN_BOTTOM + ROW_GAP) / (CARD_H + ROW_GAP)); // 2
 
 // ── Header / footer ─────────────────────────────────────────────────────────
-function drawHeader(doc: jsPDF, count: number) {
+function drawHeader(doc: jsPDF, count: number, filterSummary?: string) {
   doc.setFont(PDF_FONT, "bold");
   doc.setFontSize(15);
   doc.setTextColor(28, 29, 32);
@@ -147,7 +147,10 @@ function drawHeader(doc: jsPDF, count: number) {
   doc.setFont(PDF_FONT, "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(110, 110, 110);
-  doc.text(`${count} ${count === 1 ? "item" : "items"}`, MARGIN_L, 19.5);
+  const countText = `${count} ${count === 1 ? "item" : "items"}`;
+  doc.text(filterSummary ? `${countText}  |  ${filterSummary}` : countText, MARGIN_L, 19.5, {
+    maxWidth: PAGE_W - MARGIN_L - MARGIN_R - 50,
+  });
 
   const stamp = `Generated ${format(new Date(), "dd MMM yyyy, HH:mm")}`;
   const w = doc.getTextWidth(stamp);
@@ -275,15 +278,17 @@ function drawCard(
   if (item.size) fields.push(["Size", item.size]);
   if (item.purchase) fields.push(["Where", item.purchase]);
   if (item.search_aliases?.length) fields.push(["Also", item.search_aliases.join(", ")]);
-  if (item.website_url) fields.push(["Link", item.website_url]);
   if (item.notes) fields.push(["Notes", item.notes]);
+  const links = libraryPdfLinks(item);
 
   const labelW = 12;
   const valueW = tw - labelW - 1;
   const maxBottom = y + CARD_H - pad;
+  // Reserve the bottom line for clickable link buttons.
+  const fieldBottom = links.length ? maxBottom - 5 : maxBottom;
 
   for (const [label, value] of fields) {
-    if (ty > maxBottom - 3) break;
+    if (ty > fieldBottom - 3) break;
     doc.setFont(PDF_FONT, "bold");
     doc.setFontSize(6.8);
     doc.setTextColor(140, 130, 110);
@@ -299,10 +304,56 @@ function drawCard(
     doc.text(shown, tx + labelW, ty);
     ty += shown.length * 3.2 + 1.6;
   }
+
+  // Clickable link buttons along the bottom of the card.
+  if (links.length) {
+    doc.setFont(PDF_FONT, "bold");
+    doc.setFontSize(7);
+    let lx = tx;
+    const ly = maxBottom - 4;
+    for (const link of links) {
+      const w = doc.getTextWidth(link.label) + 4;
+      if (lx + w > tx + tw) break;
+      doc.setFillColor(28, 29, 32);
+      doc.roundedRect(lx, ly, w, 4.4, 1.2, 1.2, "F");
+      doc.setTextColor(212, 175, 55);
+      doc.text(link.label, lx + 2, ly + 3.1);
+      doc.link(lx, ly, w, 4.4, { url: link.url });
+      lx += w + 1.5;
+    }
+  }
+}
+
+function safeUrl(url: string | null | undefined): string | null {
+  const v = url?.trim();
+  if (!v) return null;
+  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    return new URL(withScheme).toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Clickable links shown on a library PDF card (US/UK website and Amazon). */
+export function libraryPdfLinks(item: OrderLibraryItem): Array<{ label: string; url: string }> {
+  const out: Array<{ label: string; url: string }> = [];
+  const us = safeUrl(item.website_url);
+  const uk = safeUrl(item.uk_website_url);
+  const asin = item.asin?.trim();
+  const ukAsin = item.uk_asin?.trim();
+  if (us) out.push({ label: uk ? "US link" : "Link", url: us });
+  if (asin) out.push({ label: "Amazon US", url: `https://www.amazon.com/dp/${encodeURIComponent(asin)}` });
+  if (uk) out.push({ label: "UK link", url: uk });
+  if (ukAsin) out.push({ label: "Amazon UK", url: `https://www.amazon.co.uk/dp/${encodeURIComponent(ukAsin)}` });
+  return out;
 }
 
 // ── Entry point ─────────────────────────────────────────────────────────────
-export async function exportLibraryItemsPDF(items: OrderLibraryItem[]): Promise<void> {
+export async function exportLibraryItemsPDF(
+  items: OrderLibraryItem[],
+  filterSummary?: string,
+): Promise<void> {
   if (items.length === 0) {
     toast.error("Select at least one item to export.");
     return;
@@ -321,7 +372,7 @@ export async function exportLibraryItemsPDF(items: OrderLibraryItem[]): Promise<
       const posOnPage = i % perPage;
       if (posOnPage === 0) {
         if (pageIdx > 0) doc.addPage();
-        drawHeader(doc, items.length);
+        drawHeader(doc, items.length, filterSummary);
       }
       const col = posOnPage % COLS;
       const row = Math.floor(posOnPage / COLS);

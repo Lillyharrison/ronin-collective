@@ -10,3 +10,4 @@
 
 - Orders inner views use the shared screen-history helper; one Header back restores one screen, route deep links retain their origin, and pipeline tabs/filters never push history.
 - Library list view has no Purchase column; the value stays in the entry popup, the intake form and the PDF export, and a stored "purchase" sort falls back to name.
+- Library PDF export: the toolbar PDF button exports exactly the filtered list with a filter summary; links print as clickable buttons via libraryPdfLinks.

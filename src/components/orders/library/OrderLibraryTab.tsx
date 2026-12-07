@@ -144,6 +144,22 @@ export function OrderLibraryTab() {
     return list;
   }, [items, statusFilter, categoryFilter, propertyFilter, query, viewMode, sortKey, sortDir]);
 
+  // Plain English summary of active filters, printed on the PDF header.
+  const filterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (statusFilter === "preferred") parts.push("Preferred");
+    if (statusFilter === "no_longer_preferred") parts.push("Deprecated");
+    if (categoryFilter !== "all") {
+      parts.push(CATEGORIES.find((c) => c.key === categoryFilter)?.label ?? categoryFilter);
+    }
+    if (propertyFilter !== "all") {
+      const name = properties.find((p) => p.id === propertyFilter)?.name;
+      if (name) parts.push(name.trim());
+    }
+    if (query.trim()) parts.push(`Search: "${query.trim()}"`);
+    return parts.join(", ");
+  }, [statusFilter, categoryFilter, propertyFilter, query, properties]);
+
   const handleEditFromDetail = (item: OrderLibraryItem) => {
     setSelected(null);
     setEditing(item);
@@ -188,6 +204,27 @@ export function OrderLibraryTab() {
               : isL ? "Seleccionar" : "Select"}
           </span>
         </button>
+        {!selectionMode && (
+          <button
+            type="button"
+            disabled={filtered.length === 0 || exporting}
+            onClick={async () => {
+              setExporting(true);
+              try {
+                await exportLibraryItemsPDF(filtered, filterSummary);
+              } finally {
+                setExporting(false);
+              }
+            }}
+            aria-label={isL ? "Descargar PDF de lo que se muestra" : "Download PDF of what is shown"}
+            className="h-10 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm border bg-background text-foreground border-border hover:bg-accent disabled:opacity-50"
+          >
+            <Download size={14} />
+            <span className="hidden sm:inline">
+              {exporting ? (isL ? "Generando…" : "Generating…") : "PDF"}
+            </span>
+          </button>
+        )}
         {canEditLibrary && !selectionMode && (
           <button
             type="button"
@@ -388,7 +425,7 @@ export function OrderLibraryTab() {
               setExporting(true);
               try {
                 const chosen = filtered.filter((i) => selectedIds.has(i.id));
-                await exportLibraryItemsPDF(chosen);
+                await exportLibraryItemsPDF(chosen, filterSummary);
                 exitSelection();
               } finally {
                 setExporting(false);
