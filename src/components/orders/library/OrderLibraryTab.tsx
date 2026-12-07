@@ -61,10 +61,14 @@ export function OrderLibraryTab() {
     "order-library-view-mode",
     "list",
   );
-  const [sortKey, setSortKey] = useLocalStorage<LibrarySortKey>(
+  const [storedSortKey, setSortKey] = useLocalStorage<LibrarySortKey>(
     "order-library-sort-key",
     "name",
   );
+  // The list view no longer has a Purchase column; a previously stored
+  // "purchase" sort falls back to sorting by name.
+  const sortKey: LibrarySortKey =
+    (storedSortKey as string) === "purchase" ? "name" : storedSortKey;
   const [sortDir, setSortDir] = useLocalStorage<SortDir>(
     "order-library-sort-dir",
     "asc",
@@ -129,8 +133,6 @@ export function OrderLibraryTab() {
             return (a.size ?? "").localeCompare(b.size ?? "", undefined, { numeric: true }) * dir;
           case "sub":
             return ((a.substitutions_allowed ? 0 : 1) - (b.substitutions_allowed ? 0 : 1)) * dir;
-          case "purchase":
-            return (a.purchase ?? "").localeCompare(b.purchase ?? "") * dir;
           case "notes":
             return (a.notes ?? "").localeCompare(b.notes ?? "") * dir;
           case "name":

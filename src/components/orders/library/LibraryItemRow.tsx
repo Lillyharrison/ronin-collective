@@ -18,7 +18,7 @@ interface Props {
 
 /** Shared grid template — KEEP IN SYNC with LibraryListHeader. */
 export const LIBRARY_ROW_GRID =
-  "grid-cols-[16px_36px_minmax(0,1fr)] sm:grid-cols-[16px_36px_minmax(140px,1.4fr)_70px_80px_44px_minmax(110px,0.9fr)_minmax(140px,1.6fr)_36px]";
+  "grid-cols-[16px_36px_minmax(0,1fr)] sm:grid-cols-[16px_36px_minmax(140px,1.4fr)_70px_80px_44px_minmax(140px,1.6fr)_36px]";
 
 export function LibraryItemRow({ item, onOpen }: Props) {
   const text=useContentText();
@@ -111,11 +111,6 @@ export function LibraryItemRow({ item, onOpen }: Props) {
         }
       >
         {item.substitutions_allowed ? <RefreshCw size={12} /> : <Lock size={12} />}
-      </span>
-
-      {/* Purchase */}
-      <span className="col-start-3 sm:col-start-auto self-center text-[0.6875rem] text-muted-foreground/90 break-words" title={item.purchase ?? undefined}>
-        {item.purchase ?? "—"}
       </span>
 
       {/* Notes */}

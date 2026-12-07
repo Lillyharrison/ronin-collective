@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LIBRARY_ROW_GRID } from "./LibraryItemRow";
 
-export type LibrarySortKey = "status" | "name" | "qty" | "size" | "sub" | "purchase" | "notes";
+export type LibrarySortKey = "status" | "name" | "qty" | "size" | "sub" | "notes";
 export type SortDir = "asc" | "desc";
 
 interface Props {
@@ -51,7 +51,6 @@ export function LibraryListHeader({ sortKey, sortDir, onSort }: Props) {
       {col("qty", isL ? "Cant" : "Qty")}
       {col("size", isL ? "Tamaño" : "Size")}
       {col("sub", isL ? "Sust" : "Sub", "center")}
-      {col("purchase", isL ? "Compra" : "Purchase")}
       {col("notes", isL ? "Notas" : "Notes")}
       <span /> {/* link column — no header */}
     </div>

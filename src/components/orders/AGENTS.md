@@ -9,3 +9,4 @@
 - Staff receipt screens separate waiting/ordered lists with Header-only screen history and confirmation; receipt/undo RPCs enforce status, house access and undo eligibility server-side to prevent accidental receipt.
 
 - Orders inner views use the shared screen-history helper; one Header back restores one screen, route deep links retain their origin, and pipeline tabs/filters never push history.
+- Library list view has no Purchase column; the value stays in the entry popup, the intake form and the PDF export, and a stored "purchase" sort falls back to name.
