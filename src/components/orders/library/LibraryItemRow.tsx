@@ -18,7 +18,7 @@ interface Props {
 
 /** Shared grid template — KEEP IN SYNC with LibraryListHeader. */
 export const LIBRARY_ROW_GRID =
-  "grid-cols-[16px_36px_minmax(0,1fr)] sm:grid-cols-[16px_36px_minmax(140px,1.4fr)_70px_80px_44px_minmax(140px,1.6fr)_36px]";
+  "grid-cols-[16px_36px_minmax(0,1fr)] sm:grid-cols-[16px_44px_minmax(180px,1.5fr)_80px_96px_56px_minmax(180px,1.8fr)_40px]";
 
 export function LibraryItemRow({ item, onOpen }: Props) {
   const text=useContentText();
