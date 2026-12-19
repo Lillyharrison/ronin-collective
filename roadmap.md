@@ -222,3 +222,8 @@
 - [x] Add a non-defaulted full-fields add_request_to_library overload so save and request linking are atomic; original signature unchanged. No tables, policies or triggers changed.
 - [x] Rollback tests cover all fields, original-name aliases, house-scoped/global linking and existing-item reuse; zero test requests/items remain. Controlled English/Spanish form save and 360/390/768/1280px checks pass with visible Save and no horizontal overflow.
 - [ ] Signed-in UI save/reload unavailable: temporary test-user creation is refused by the app's existing auth trigger; no real requests modified.
+
+# Timesheet month default and Mercy test cleanup
+- [x] Default normal Timesheets opening to the current local month; keep historical month selection and notification targeting.
+- [x] Remove only Mercy's confirmed unissued 13 December 2026 test visit at 502 Park and its three activity records; verified zero related records remain.
+- [x] All 104 Timesheets tests and typecheck passed; signed-in December overview and Mercy opening verified.
