@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   language: "en",
   failPay: false,
+  targetRows: [{ visit_date: "2026-09-12" }] as Record<string, unknown>[],
 }));
 vi.mock("@/contexts/LanguageContext", () => ({
   useLanguage: () => ({ language: m.language }),
@@ -53,7 +54,7 @@ vi.mock("./api", () => ({
         limit: () => {
           m.query();
           return Promise.resolve({
-            data: [{ visit_date: "2026-09-12" }],
+            data: m.targetRows,
             error: null,
           });
         },
@@ -82,6 +83,8 @@ afterEach(() => {
   m.rows = [];
   m.language = "en";
   m.failPay = false;
+  m.targetRows = [{ visit_date: "2026-09-12" }];
+  vi.useRealTimers();
 });
 
 describe("quick payment marking", () => {
@@ -133,6 +136,36 @@ const show = () =>
     </QueryClientProvider>,
   );
 describe("timesheet pending targets", () => {
+  it.each(["en", "es"])("defaults to December and opens Mercy in the current month (%s)", async language => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 20, 5, 52));
+    m.pending = null;
+    m.language = language;
+    m.rows = [{ staff_id: "mercy", full_name: "Mercy Riviera", total_hours: 0, pending_count: 0, attention_count: 0 }];
+    show();
+    expect(screen.getByRole("button", { name: language === "es" ? "diciembre de 2026" : "December 2026" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /Mercy Riviera/ }));
+    expect(await screen.findByText("mercy:2026-12-01")).toBeInTheDocument();
+    expect(m.rpc).toHaveBeenCalledWith("timesheet_overview", { _period_start: "2026-12-01" });
+  });
+  it("opens January in the new year and preserves a deliberately selected older month", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 0, 1, 1));
+    m.pending = null;
+    m.rows = [{ staff_id: "mercy", full_name: "Mercy Riviera", total_hours: 0, pending_count: 0, attention_count: 0 }];
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "January 2027" }));
+    fireEvent.change(screen.getByLabelText("Month"), { target: { value: "2026-11" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Mercy Riviera/ }));
+    expect(await screen.findByText("mercy:2026-11-01")).toBeInTheDocument();
+  });
+  it("uses the current month for a notification with no waiting entries", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 20, 5, 52));
+    m.targetRows = [];
+    show();
+    expect(await screen.findByText("mercy:2026-12-01")).toBeInTheDocument();
+  });
   it("has no duplicate Timesheets back button",()=>{m.pending=null;show();expect(screen.queryByRole("button",{name:/^(Timesheets|Hojas de horas|Back|Volver)$/})).toBeNull();});
   it("opens the notified person on their most recent waiting month", async () => {
     show();

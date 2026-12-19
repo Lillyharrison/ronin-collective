@@ -11,7 +11,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useNavigation, useScreenState, useScreenTitle } from "@/contexts/NavigationContext";
 import { db, result } from "./api";
-import { previousPeriod, monthShift, monthName, type Overview } from "./logic";
+import { monthShift, monthName, type Overview } from "./logic";
 import { TimesheetDetail } from "./TimesheetDetail";
 import { TimesheetSettings } from "./Settings";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -26,7 +26,7 @@ export function TimesheetsTab() {
     setPendingTimesheetStaffId,
     registerBackHandler,
   } = useNavigation();
-  const [period, setPeriod] = useState(previousPeriod);
+  const [period, setPeriod] = useState(() => localDateKey(new Date()).slice(0, 7) + "-01");
   const [screen, setScreen] = useScreenState<{ staff: string | null; settings: boolean }>('timesheet', { staff: null, settings: false });
   const staff = screen.staff, settings = screen.settings;
   const setStaff = (id: string | null) => setScreen({ staff: id, settings: false });
@@ -68,7 +68,7 @@ export function TimesheetsTab() {
         ]
           .filter((x) => x && !x.startsWith("undefined"))
           .sort()
-          .reverse()[0] || previousPeriod()
+          .reverse()[0] || localDateKey(new Date()).slice(0, 7) + "-01"
       );
     },
   });
